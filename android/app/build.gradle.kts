@@ -18,8 +18,8 @@ android {
         applicationId = "br.com.mangaq"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.4.0"
+        versionCode = 12
+        versionName = "0.4.1"
         // Onde o app procura atualizações (GitHub Releases)
         buildConfigField("String", "UPDATE_REPO", "\"amaytu/MangaQ\"")
     }

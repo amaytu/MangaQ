@@ -149,7 +149,7 @@ class ReaderViewModel(
         val job = pagesAsync(next)
         viewModelScope.launch {
             val urls = runCatching { job.await() }.getOrNull() ?: return@launch
-            urls.take(3).forEach { container.imageLoader.enqueue(ImageRequest.Builder(app).data(it).allowHardware(false).size(Size.ORIGINAL).build()) }
+            urls.take(3).forEach { container.imageLoader.enqueue(br.com.mangaq.reader.PageImages.page(app, it)) }
         }
     }
 
@@ -244,7 +244,7 @@ class ReaderViewModel(
     }
 
     private suspend fun loadBitmap(url: String): Bitmap? {
-        val req = ImageRequest.Builder(app).data(url).allowHardware(false).size(Size.ORIGINAL).build()
+        val req = br.com.mangaq.reader.PageImages.page(app, url) // mesmo pedido da tela: reaproveita o cache
         val result = container.imageLoader.execute(req) as? SuccessResult ?: return null
         return (result.drawable as? BitmapDrawable)?.bitmap
     }

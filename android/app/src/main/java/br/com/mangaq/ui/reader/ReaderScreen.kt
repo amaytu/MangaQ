@@ -112,7 +112,7 @@ import kotlin.math.roundToInt
 
 /** Mesma requisição usada para exibir e pré-carregar: resolução original (o trecho ampliado fica nítido). */
 private fun pageRequest(context: android.content.Context, url: String) =
-    ImageRequest.Builder(context).data(url).allowHardware(false).size(coil.size.Size.ORIGINAL).build()
+    br.com.mangaq.reader.PageImages.page(context, url)
 
 @Composable
 fun ReaderScreen(mangaId: String, chapterId: String, onBack: () -> Unit, onOpenChapter: (String) -> Unit) {
@@ -528,10 +528,11 @@ private fun DrawScope.drawEnlargedText(img: ImageBitmap, regions: List<Rect>, fa
 /** Página do modo vertical (manhwa / tira longa). */
 @Composable
 private fun StripPage(url: String) {
+    val context = LocalContext.current
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = ratio
     AsyncImage(
-        model = url,
+        model = remember(url) { br.com.mangaq.reader.PageImages.strip(context, url) },
         contentDescription = null,
         contentScale = ContentScale.FillWidth,
         onSuccess = { st ->
