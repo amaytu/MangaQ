@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ScanBR"
+rootProject.name = "MangaQ"
 include(":app")

@@ -1,4 +1,4 @@
-# ScanBR — leitor Android de mangás, manhwas e HQs (PT-BR)
+# MangaQ — leitor Android de mangás, manhwas e HQs (PT-BR)
 
 Kotlin + Jetpack Compose consumindo a **MangaDex API**, sempre filtrada para `pt-br`.
 
@@ -10,7 +10,7 @@ Kotlin + Jetpack Compose consumindo a **MangaDex API**, sempre filtrada para `pt
    ```
    Isso cria `app/src/main/assets/balloon_detector.tflite` (~50 MB).
    Sem o arquivo, o app usa o detector heurístico.
-2. Android Studio (Ladybug ou mais novo) → **Open** → pasta `ScanBR`.
+2. Android Studio (Ladybug ou mais novo) → **Open** → pasta `MangaQ`.
 3. Deixe o Gradle sincronizar (ele baixa o wrapper 8.10.2 e as dependências).
 4. Rode no emulador ou no celular (Android 8.0+ / API 26).
 
