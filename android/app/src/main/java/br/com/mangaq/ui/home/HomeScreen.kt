@@ -55,6 +55,7 @@ import br.com.mangaq.ui.components.UiState
 import br.com.mangaq.ui.components.friendly
 import br.com.mangaq.ui.theme.AppColors
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 class HomeViewModel(private val repo: MangaRepository) : ViewModel() {
@@ -83,10 +84,14 @@ class HomeViewModel(private val repo: MangaRepository) : ViewModel() {
         if (!silent) state = UiState.Loading
         viewModelScope.launch {
             try {
-                val r = async { repo.recent(type) }
-                val p = async { repo.popular(type) }
-                recent = r.await()
-                val page = p.await()
+                // coroutineScope: se uma busca falhar, o erro cai no catch abaixo
+                // em vez de cancelar o viewModelScope e derrubar o app.
+                val (rec, page) = coroutineScope {
+                    val r = async { repo.recent(type) }
+                    val p = async { repo.popular(type) }
+                    r.await() to p.await()
+                }
+                recent = rec
                 popular = page.items
                 hasMore = page.hasMore
                 state = UiState.Ready(Unit)

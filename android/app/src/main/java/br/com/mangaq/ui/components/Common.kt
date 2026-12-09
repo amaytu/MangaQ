@@ -36,9 +36,22 @@ sealed interface UiState<out T> {
     data class Ready<T>(val data: T) : UiState<T>
 }
 
-fun Throwable.friendly(): String = when (this) {
+fun Throwable.friendly(): String = when {
+    isDnsBlocked() -> "A MangaDex está bloqueada pela sua rede (o DNS respondeu 0.0.0.0). " +
+        "Verifique o DNS privado, bloqueadores de anúncios ou VPN do aparelho, ou tente outra rede."
+    else -> friendlyBase()
+}
+
+/** Bloqueadores de DNS respondem 0.0.0.0/127.0.0.1 para domínios bloqueados. */
+private fun Throwable.isDnsBlocked(): Boolean =
+    generateSequence(this) { it.cause }.any { e ->
+        e is java.net.ConnectException && (e.message?.contains("/0.0.0.0") == true || e.message?.contains("localhost/127.0.0.1") == true)
+    }
+
+private fun Throwable.friendlyBase(): String = when (this) {
     is java.net.UnknownHostException -> "Sem conexão com a internet."
     is java.net.SocketTimeoutException -> "A MangaDex demorou para responder."
+    is java.net.ConnectException -> "Não foi possível conectar à MangaDex."
     is retrofit2.HttpException -> if (code() == 429) "Muitas requisições. Aguarde alguns segundos." else "Erro do servidor (${code()})."
     else -> message ?: "Erro inesperado."
 }

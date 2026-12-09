@@ -28,6 +28,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,7 +71,7 @@ class ReaderViewModel(
     fun load() {
         state = UiState.Loading
         viewModelScope.launch {
-            state = try {
+            state = try { coroutineScope {
                 val prefs = settings.settings.first()
                 val manga = async { repo.manga(mangaId) }
                 val chapter = async { repo.chapter(chapterId) }
@@ -88,7 +89,7 @@ class ReaderViewModel(
                         initialPage = if (saved?.chapterId == c.id) saved.page else 0,
                     ),
                 )
-            } catch (e: Exception) { UiState.Error(e.friendly()) }
+            } } catch (e: Exception) { UiState.Error(e.friendly()) }
         }
     }
 
@@ -139,7 +140,7 @@ class ReaderViewModel(
     /** Aguarda a detecção da página (usado quando o leitor toca antes de terminar). */
     suspend fun balloonsFor(page: Int): List<Rect> {
         prepare(page)
-        return jobs[page]?.await() ?: emptyList()
+        return runCatching { jobs[page]?.await() }.getOrNull() ?: emptyList()
     }
 
     fun isAnalyzing(page: Int) = jobs[page]?.isCompleted == false

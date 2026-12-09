@@ -76,6 +76,7 @@ import br.com.mangaq.ui.home.relativeTime
 import br.com.mangaq.ui.theme.AppColors
 import coil.compose.AsyncImage
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 data class DetailsData(val manga: Manga, val chapters: List<Chapter>)
@@ -99,9 +100,11 @@ class DetailsViewModel(private val repo: MangaRepository, private val mangaId: S
         if (!silent) state = UiState.Loading
         viewModelScope.launch {
             try {
-                val m = async { repo.manga(mangaId) }
-                val c = async { repo.chapters(mangaId) }
-                state = UiState.Ready(DetailsData(m.await(), c.await()))
+                state = UiState.Ready(coroutineScope {
+                    val m = async { repo.manga(mangaId) }
+                    val c = async { repo.chapters(mangaId) }
+                    DetailsData(m.await(), c.await())
+                })
             } catch (e: Exception) {
                 if (!silent) state = UiState.Error(e.friendly())
             } finally { refreshing = false }
