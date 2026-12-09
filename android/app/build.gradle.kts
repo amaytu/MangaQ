@@ -13,11 +13,27 @@ android {
         applicationId = "br.com.mangaq"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.2.1"
+        versionCode = 7
+        versionName = "0.2.2"
+        // Onde o app procura atualizações (GitHub Releases)
+        buildConfigField("String", "UPDATE_REPO", "\"amaytu/MangaQ\"")
+    }
+
+    // Chave FIXA para os builds de teste: assim uma versão instala por cima da outra
+    // (atualização pelo app). Não use para publicar na loja — lá vai uma chave secreta.
+    signingConfigs {
+        create("test") {
+            storeFile = rootProject.file("keystore/mangaq-test.jks")
+            storePassword = "mangaq-test"
+            keyAlias = "mangaq"
+            keyPassword = "mangaq-test"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("test")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

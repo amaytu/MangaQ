@@ -42,3 +42,13 @@ data/prefs      Ajustes, favoritos e histórico (DataStore)
 reader          FlipPager (animação/gestos) e TextRegionDetector (OCR)
 ui/*            Início, Explorar, Detalhes, Leitor, Biblioteca, Ajustes
 ```
+
+## Atualização pelo app (`update/UpdateManager.kt`)
+Em Ajustes › Atualizações, o app:
+1. consulta as Releases de `amaytu/MangaQ` (`BuildConfig.UPDATE_REPO`);
+2. baixa o APK mais novo;
+3. abre o instalador do Android, onde o usuário só confirma.
+
+Requisitos:
+- O repositório precisa ser **público**, para a API de Releases responder sem token.
+- Todos os builds precisam usar a **mesma chave**. Os builds de teste usam `keystore/mangaq-test.jks`, que fica no repositório. Para publicar em loja, use uma chave secreta.

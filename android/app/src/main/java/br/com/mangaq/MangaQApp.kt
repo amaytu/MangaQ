@@ -24,6 +24,7 @@ class AppContainer(private val app: Application) {
 
     val repository = MangaRepository(MangaDexApi.create(http))
     val settings = SettingsRepository(app)
+    val updates = br.com.mangaq.update.UpdateManager(app, http)
 
     val imageLoader: ImageLoader = ImageLoader.Builder(app)
         .okHttpClient(http)

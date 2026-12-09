@@ -58,6 +58,8 @@ fun SettingsScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("Ajustes", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp))
 
+        UpdateSection()
+
         Section("Leitor")
         Toggle("Animação de folhear", "A página vira como num livro. Desligado: a página desliza.", s.pageFlip) {
             scope.launch { repo.setPageFlip(it) }
@@ -125,7 +127,7 @@ fun SettingsScreen() {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mangadex.org")))
         }
         Info("Reconhecimento de texto", "Google ML Kit Text Recognition (no aparelho, offline)")
-        Info("Versão", "MangaQ 0.2.0")
+        
     }
 
     if (confirmHistory) {
