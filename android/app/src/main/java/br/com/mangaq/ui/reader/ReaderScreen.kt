@@ -338,7 +338,7 @@ private fun ReaderContent(
                     }
                 }
                 SheetToggle("Animação de folhear", settings.pageFlip) { scope.launch { settingsRepo.setPageFlip(it) } }
-                SheetToggle("Zoom nos balões (HQs)", settings.balloonZoom) { scope.launch { settingsRepo.setBalloonZoom(it) } }
+                SheetToggle("Zoom nos balões", settings.balloonZoom) { scope.launch { settingsRepo.setBalloonZoom(it) } }
                 SheetToggle("Manter tela ligada", settings.keepScreenOn) { scope.launch { settingsRepo.setKeepScreenOn(it) } }
             }
         }

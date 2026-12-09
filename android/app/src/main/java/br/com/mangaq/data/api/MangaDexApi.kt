@@ -30,7 +30,6 @@ interface MangaDexApi {
         @Query("availableTranslatedLanguage[]") available: List<String> = listOf(LANG_PT_BR),
         @Query("originalLanguage[]") originalLanguages: List<String>? = null,
         @Query("includedTags[]") includedTags: List<String>? = null,
-        @Query("excludedTags[]") excludedTags: List<String>? = null,
         @Query("status[]") status: List<String>? = null,
         @Query("contentRating[]") ratings: List<String> = SAFE_RATINGS,
         @Query("includes[]") includes: List<String> = listOf("cover_art"),

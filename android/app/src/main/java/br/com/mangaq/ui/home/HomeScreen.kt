@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -21,8 +20,9 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -58,50 +58,47 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
+/** Dados de uma aba (Mangás ou Manhwas). */
+data class HomeTabData(val releases: List<RecentChapter>, val mostRead: List<Manga>, val hasMore: Boolean)
+
 class HomeViewModel(private val repo: MangaRepository) : ViewModel() {
     var type by mutableStateOf(ContentType.MANGA)
         private set
-    var state by mutableStateOf<UiState<Unit>>(UiState.Loading)
+    var state by mutableStateOf<UiState<HomeTabData>>(UiState.Loading)
         private set
     var refreshing by mutableStateOf(false)
-        private set
-    var recent by mutableStateOf<List<RecentChapter>>(emptyList())
-        private set
-    var popular by mutableStateOf<List<Manga>>(emptyList())
-        private set
-    /** Só na aba HQs: quadrinhos de super-herói. */
-    var heroes by mutableStateOf<List<Manga>>(emptyList())
-        private set
-    var hasMore by mutableStateOf(true)
         private set
     var loadingMore by mutableStateOf(false)
         private set
 
+    /** Cache por aba: trocar entre Mangás e Manhwas é instantâneo. */
+    private val cache = mutableMapOf<ContentType, HomeTabData>()
+
     init { load() }
 
-    fun select(t: ContentType) { if (t != type) { type = t; load() } }
+    fun select(t: ContentType) {
+        if (t == type) return
+        type = t
+        cache[t]?.let { state = UiState.Ready(it) } ?: load()
+    }
 
     fun refresh() { refreshing = true; load(silent = true) }
 
     fun load(silent: Boolean = false) {
+        val t = type
         if (!silent) state = UiState.Loading
         viewModelScope.launch {
             try {
-                // coroutineScope: se uma busca falhar, o erro cai no catch abaixo
-                // em vez de cancelar o viewModelScope e derrubar o app.
-                val (rec, page, hero) = coroutineScope {
-                    val r = async { repo.recent(type) }
-                    val p = async { repo.popular(type) }
-                    val h = async { if (type == ContentType.HQ) repo.superheroes().items else emptyList() }
-                    Triple(r.await(), p.await(), h.await())
+                val data = coroutineScope {
+                    val releases = async { repo.weekReleases(t) }
+                    val mostRead = async { repo.mostRead(t) }
+                    val page = mostRead.await()
+                    HomeTabData(releases.await(), page.items, page.hasMore)
                 }
-                recent = rec
-                heroes = hero
-                popular = page.items
-                hasMore = page.hasMore
-                state = UiState.Ready(Unit)
+                cache[t] = data
+                if (type == t) state = UiState.Ready(data)
             } catch (e: Exception) {
-                if (!silent) state = UiState.Error(e.friendly())
+                if (!silent && type == t) state = UiState.Error(e.friendly())
             } finally {
                 refreshing = false
             }
@@ -109,15 +106,18 @@ class HomeViewModel(private val repo: MangaRepository) : ViewModel() {
     }
 
     fun loadMore() {
-        if (loadingMore || !hasMore) return
+        val t = type
+        val current = (state as? UiState.Ready)?.data ?: return
+        if (loadingMore || !current.hasMore) return
         loadingMore = true
         viewModelScope.launch {
             try {
-                val page = repo.popular(type, offset = popular.size)
-                popular = (popular + page.items).distinctBy { it.id }
-                hasMore = page.hasMore
+                val page = repo.mostRead(t, offset = current.mostRead.size)
+                val updated = current.copy(mostRead = (current.mostRead + page.items).distinctBy { it.id }, hasMore = page.hasMore)
+                cache[t] = updated
+                if (type == t) state = UiState.Ready(updated)
             } catch (_: Exception) {
-                hasMore = false
+                // mantém o que já carregou; tenta de novo no próximo scroll
             } finally {
                 loadingMore = false
             }
@@ -135,19 +135,21 @@ fun HomeScreen(onOpenManga: (String) -> Unit, onOpenChapter: (String, String) ->
 
     LoadMoreEffect(grid, enabled = vm.state is UiState.Ready) { vm.loadMore() }
 
+    // "Continuar lendo" separado por aba (entradas antigas sem tipo aparecem nas duas).
+    val continueList = history.filter { it.type == null || it.type == vm.type.name }.take(15)
+
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("MangaQ", style = MaterialTheme.typography.headlineMedium)
             Chip("PT-BR")
         }
-        Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(ContentType.MANGA, ContentType.MANHWA, ContentType.HQ).forEach { t ->
-                FilterChip(selected = vm.type == t, onClick = { vm.select(t) }, label = { Text(t.label) })
-            }
+        val tabs = ContentType.VISIBLE
+        PrimaryTabRow(selectedTabIndex = tabs.indexOf(vm.type), containerColor = AppColors.Background) {
+            tabs.forEach { t -> Tab(selected = vm.type == t, onClick = { vm.select(t) }, text = { Text(t.label) }) }
         }
 
         when (val s = vm.state) {
@@ -161,34 +163,31 @@ fun HomeScreen(onOpenManga: (String) -> Unit, onOpenChapter: (String, String) ->
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (history.isNotEmpty()) {
-                        item(span = { GridItemSpan(3) }) { SectionTitle("Continuar lendo") }
-                        item(span = { GridItemSpan(3) }) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                items(history.take(12), key = { it.mangaId }) { h ->
-                                    ContinueCard(h) { onOpenChapter(h.mangaId, h.chapterId) }
-                                }
+                    // 1) Continuar lendo
+                    item(span = { GridItemSpan(3) }) { SectionTitle("Continuar lendo") }
+                    item(span = { GridItemSpan(3) }) {
+                        if (continueList.isEmpty()) EmptyLine("Os ${vm.type.label.lowercase()} que você começar a ler aparecem aqui.")
+                        else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(continueList, key = { it.mangaId }) { h ->
+                                ContinueCard(h) { onOpenChapter(h.mangaId, h.chapterId) }
                             }
                         }
                     }
-                    if (vm.recent.isNotEmpty()) {
-                        item(span = { GridItemSpan(3) }) { SectionTitle("Capítulos recentes em PT-BR") }
-                        items(vm.recent, span = { GridItemSpan(3) }, key = { "r" + it.chapter.id }) { r ->
-                            RecentRow(r, onClick = { onOpenChapter(r.mangaId, r.chapter.id) }, onCover = { onOpenManga(r.mangaId) })
-                        }
-                    }
-                    if (vm.heroes.isNotEmpty()) {
-                        item(span = { GridItemSpan(3) }) { SectionTitle("Super-heróis") }
-                        item(span = { GridItemSpan(3) }) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                items(vm.heroes, key = { "h" + it.id }) { m ->
-                                    MangaCard(m, onClick = { onOpenManga(m.id) }, modifier = Modifier.width(112.dp))
-                                }
+
+                    // 2) Lançamentos da semana
+                    item(span = { GridItemSpan(3) }) { SectionTitle("Lançamentos da semana") }
+                    item(span = { GridItemSpan(3) }) {
+                        if (s.data.releases.isEmpty()) EmptyLine("Nenhum capítulo novo em PT-BR nos últimos 7 dias.")
+                        else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(s.data.releases, key = { it.mangaId }) { r ->
+                                ReleaseCard(r, onClick = { onOpenChapter(r.mangaId, r.chapter.id) }, onOpenWork = { onOpenManga(r.mangaId) })
                             }
                         }
                     }
-                    item(span = { GridItemSpan(3) }) { SectionTitle("Populares com tradução") }
-                    items(vm.popular, key = { "p" + it.id }) { m -> MangaCard(m, onClick = { onOpenManga(m.id) }) }
+
+                    // 3) Mais lidos (rolagem infinita)
+                    item(span = { GridItemSpan(3) }) { SectionTitle("Mais lidos") }
+                    items(s.data.mostRead, key = { "p" + it.id }) { m -> MangaCard(m, onClick = { onOpenManga(m.id) }) }
                     if (vm.loadingMore) item(span = { GridItemSpan(3) }) {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                     }
@@ -203,6 +202,10 @@ private fun SectionTitle(text: String) =
     Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
 
 @Composable
+private fun EmptyLine(text: String) =
+    Text(text, style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
+
+@Composable
 private fun ContinueCard(h: HistoryEntry, onClick: () -> Unit) {
     Column(Modifier.width(112.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         CoverImage(h.coverUrl, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
@@ -212,25 +215,20 @@ private fun ContinueCard(h: HistoryEntry, onClick: () -> Unit) {
     }
 }
 
+/** Card de lançamento: toque abre o capítulo novo; capa/título levam à obra. */
 @Composable
-private fun RecentRow(r: RecentChapter, onClick: () -> Unit, onCover: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        CoverImage(r.coverUrl, Modifier.size(width = 44.dp, height = 62.dp).clickable(onClick = onCover))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(r.mangaTitle, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                "${r.chapter.label} · ${r.chapter.scanGroup}",
-                style = MaterialTheme.typography.bodySmall,
-                color = AppColors.TextMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text(relativeTime(r.chapter.readableAt), style = MaterialTheme.typography.labelSmall, color = AppColors.TextFaint)
+private fun ReleaseCard(r: RecentChapter, onClick: () -> Unit, onOpenWork: () -> Unit) {
+    Column(Modifier.width(112.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        CoverImage(r.coverUrl, Modifier.fillMaxWidth().aspectRatio(2f / 3f).clickable(onClick = onOpenWork))
+        Text(
+            r.mangaTitle, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(onClick = onOpenWork),
+        )
+        Text(
+            "${r.chapter.number?.let { "Cap. $it" } ?: "Oneshot"} · ${relativeTime(r.chapter.readableAt)}",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(onClick = onClick),
+        )
     }
 }
 

@@ -66,13 +66,10 @@ fun SettingsScreen() {
             scope.launch { repo.setPageFlip(it) }
         }
         Toggle(
-            "Zoom nos balões (HQs)",
-            "Tocar na lateral amplia o próximo balão de fala, em ordem de leitura. Depois do último, vira a página.",
+            "Zoom nos balões (mangás)",
+            "Tocar na lateral amplia o próximo balão de fala, em ordem de leitura. Depois do último, vira a página. Manhwas usam rolagem vertical.",
             s.balloonZoom,
         ) { scope.launch { repo.setBalloonZoom(it) } }
-        Toggle("Zoom nos balões também em mangás", "Aplica o mesmo recurso aos mangás paginados.", s.balloonZoomManga, enabled = s.balloonZoom) {
-            scope.launch { repo.setBalloonZoomManga(it) }
-        }
         Info(
             "Detector de balões",
             if (detectorName == HeuristicBalloonDetector.name)
@@ -90,7 +87,7 @@ fun SettingsScreen() {
                     FilterChip(selected = s.mangaDirection == d, onClick = { scope.launch { repo.setMangaDirection(d) } }, label = { Text(label) })
                 }
             }
-            Text("Manhwas e manhuas abrem na vertical; HQs, da esquerda para a direita.", style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
+            Text("Manhwas abrem na vertical.", style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
         }
         Toggle("Mostrar controles ao abrir", "Barras do leitor visíveis ao abrir um capítulo. Desligado: toque no centro da página para mostrar.", s.showReaderControls) {
             scope.launch { repo.setShowReaderControls(it) }

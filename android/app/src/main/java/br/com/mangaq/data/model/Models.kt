@@ -18,6 +18,10 @@ enum class ContentType(val label: String, val originalLanguages: List<String>) {
     HQ("HQs", listOf("en", "fr", "es", "it", "pt-br", "pt", "de"));
 
     companion object {
+        /** Tipos exibidos no app: só mangás e manhwas. */
+        val VISIBLE = listOf(MANGA, MANHWA)
+        val SUPPORTED_LANGUAGES = MANGA.originalLanguages + MANHWA.originalLanguages
+
         fun fromLanguage(lang: String): ContentType =
             entries.firstOrNull { lang in it.originalLanguages } ?: HQ
     }

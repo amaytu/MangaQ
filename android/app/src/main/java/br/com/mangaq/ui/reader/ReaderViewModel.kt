@@ -111,6 +111,7 @@ class ReaderViewModel(
                     mangaId = mangaId, mangaTitle = data.manga.title, coverUrl = data.manga.coverUrl,
                     chapterId = data.chapter.id, chapterLabel = data.chapter.label,
                     page = page, totalPages = data.pages.size, updatedAt = System.currentTimeMillis(),
+                    type = data.manga.type.name,
                 ),
             )
             if (page >= data.pages.lastIndex) settings.setRead(listOf(data.chapter.id), true)
@@ -120,7 +121,7 @@ class ReaderViewModel(
     // --- Balões ---------------------------------------------------------------
 
     fun guidedAvailable(type: ContentType, s: ReaderSettings) =
-        s.balloonZoom && (type == ContentType.HQ || (type == ContentType.MANGA && s.balloonZoomManga))
+        s.balloonZoom && type == ContentType.MANGA // manhwa é vertical, sem página para ampliar
 
     /** Agenda a detecção (página atual e as próximas). Usa o cache de imagens do Coil. */
     fun prepare(page: Int) {

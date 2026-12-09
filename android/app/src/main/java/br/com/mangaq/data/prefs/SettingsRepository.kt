@@ -44,6 +44,8 @@ data class HistoryEntry(
     val page: Int,
     val totalPages: Int,
     val updatedAt: Long,
+    /** ContentType.name (MANGA, MANHWA...) para separar "Continuar lendo" por aba. */
+    val type: String? = null,
 ) {
     val fraction get() = if (totalPages <= 1) 1f else (page + 1f) / totalPages
 }

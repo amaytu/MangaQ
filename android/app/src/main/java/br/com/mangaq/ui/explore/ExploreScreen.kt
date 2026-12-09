@@ -153,7 +153,7 @@ fun ExploreScreen(onOpenManga: (String) -> Unit) {
         }
         Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = vm.filter.type == null, onClick = { vm.onType(null) }, label = { Text("Todos") })
-            listOf(ContentType.MANGA, ContentType.MANHWA, ContentType.HQ).forEach { t ->
+            ContentType.VISIBLE.forEach { t ->
                 FilterChip(selected = vm.filter.type == t, onClick = { vm.onType(t) }, label = { Text(t.label) })
             }
         }
