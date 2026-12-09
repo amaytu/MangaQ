@@ -1,0 +1,32 @@
+{
+  "result": "ok",
+  "response": "entity",
+  "data": {
+    "id": "m-1",
+    "type": "manga",
+    "attributes": {
+      "title": { "en": "Attack on Titan" },
+      "altTitles": [
+        { "ja": "進撃の巨人" },
+        { "ja-ro": "Shingeki no Kyojin" },
+        { "pt-br": "Ataque dos Titãs" }
+      ],
+      "description": { "en": "Humans vs titans.", "pt-br": "Humanos contra titãs." },
+      "links": { "al": "53390", "mal": "23390", "mu": "9xyz" },
+      "originalLanguage": "ja",
+      "status": "completed",
+      "year": 2009,
+      "contentRating": "suggestive",
+      "tags": [
+        { "id": "t-1", "type": "tag", "attributes": { "name": { "en": "Action" }, "group": "genre" } },
+        { "id": "t-2", "type": "tag", "attributes": { "name": { "en": "Monsters" }, "group": "theme" } },
+        { "id": "t-3", "type": "tag", "attributes": { "name": { "en": "Award Winning" }, "group": "format" } }
+      ]
+    },
+    "relationships": [
+      { "id": "a-1", "type": "author", "attributes": { "name": "Isayama Hajime" } },
+      { "id": "a-1", "type": "artist", "attributes": { "name": "Isayama Hajime" } },
+      { "id": "c-1", "type": "cover_art", "attributes": { "fileName": "cover.jpg" } }
+    ]
+  }
+}

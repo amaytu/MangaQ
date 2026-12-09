@@ -1,0 +1,17 @@
+{
+  "result": "ok",
+  "data": {
+    "id": "m-2",
+    "attributes": {
+      "title": { "en": "Saga" },
+      "altTitles": [],
+      "description": [],
+      "links": [],
+      "originalLanguage": "en",
+      "status": "ongoing",
+      "year": 2012,
+      "tags": []
+    },
+    "relationships": []
+  }
+}

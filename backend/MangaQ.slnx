@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MangaQ.Core/MangaQ.Core.csproj" />
+    <Project Path="src/MangaQ.Infrastructure/MangaQ.Infrastructure.csproj" />
+    <Project Path="src/MangaQ.Api/MangaQ.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MangaQ.Tests/MangaQ.Tests.csproj" />
+  </Folder>
+</Solution>

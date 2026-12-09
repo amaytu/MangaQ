@@ -1,0 +1,27 @@
+{
+  "result": "ok",
+  "response": "collection",
+  "data": [
+    {
+      "id": "ch-2",
+      "attributes": { "volume": "1", "chapter": "2", "title": "O retorno", "translatedLanguage": "pt-br", "externalUrl": null, "pages": 18, "readableAt": "2026-12-01T10:00:00+00:00" },
+      "relationships": [
+        { "id": "g-1", "type": "scanlation_group", "attributes": { "name": "Nova Aurora Scans" } },
+        { "id": "m-1", "type": "manga" }
+      ]
+    },
+    {
+      "id": "ch-ext",
+      "attributes": { "chapter": "1.5", "translatedLanguage": "pt-br", "externalUrl": "https://example.com/x", "pages": 0 },
+      "relationships": [ { "id": "m-1", "type": "manga" } ]
+    },
+    {
+      "id": "ch-1",
+      "attributes": { "volume": "1", "chapter": "1", "title": null, "translatedLanguage": "pt-br", "externalUrl": null, "pages": 20, "readableAt": "2026-11-20T10:00:00+00:00" },
+      "relationships": [ { "id": "m-1", "type": "manga" } ]
+    }
+  ],
+  "limit": 500,
+  "offset": 0,
+  "total": 3
+}
