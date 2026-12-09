@@ -69,7 +69,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import android.graphics.drawable.BitmapDrawable
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.mutableIntStateOf
+import br.com.mangaq.reader.TextRegionDetector
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -148,9 +150,18 @@ private fun ReaderContent(
     val flip = rememberFlipState(data.initialPage) { data.pages.size }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = data.initialPage)
 
-    // Modo "textos ampliados": liga deslizando para cima, desliga para baixo; vale para as próximas páginas.
-    var enlarged by remember { mutableStateOf(false) }
-    val enlargeAmount by animateFloatAsState(if (enlarged && enlargeAvailable) 1f else 0f, tween(260), label = "enlarge")
+    // Balão ampliado, um por vez, em ordem de leitura:
+    //  - deslizar para cima: amplia o próximo (ou volta ao último que estava ampliado);
+    //  - deslizar para baixo: tira o aumento, mas lembra qual era.
+    var selected by remember { mutableIntStateOf(-1) }   // índice do balão atual na página (-1 = nenhum ainda)
+    var showing by remember { mutableStateOf(false) }    // o balão selecionado está ampliado agora?
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(showing, selected) {
+        if (showing) { pop.snapTo(0f); pop.animateTo(1f, tween(220)) } else pop.animateTo(0f, tween(160))
+    }
+    val ordered = remember(vm.textRegions[flip.page], rtl) {
+        vm.textRegions[flip.page]?.let { TextRegionDetector.readingOrder(it, rtl) }
+    }
 
     val currentPage = if (vertical) list.firstVisibleItemIndex else flip.page
 
@@ -170,13 +181,15 @@ private fun ReaderContent(
     }
 
     // Nova página: progresso salvo, próximas páginas pré-carregadas (e com OCR, se o modo estiver ligado).
-    LaunchedEffect(currentPage, enlarged) {
+    LaunchedEffect(currentPage) {
+        selected = -1
+        showing = false
         showEnd = false
         vm.onPageShown(currentPage)
         for (i in currentPage + 1..minOf(currentPage + 2, data.pages.lastIndex)) {
             context.imageLoader.enqueue(pageRequest(context, data.pages[i]))
         }
-        if (enlarged && enlargeAvailable) for (i in currentPage..minOf(currentPage + 2, data.pages.lastIndex)) vm.prepareText(i)
+        if (enlargeAvailable) for (i in currentPage..minOf(currentPage + 2, data.pages.lastIndex)) vm.prepareText(i)
     }
 
     LaunchedEffect(vertical) {
@@ -216,7 +229,18 @@ private fun ReaderContent(
             flipEnabled = settings.pageFlip,
             rightToLeft = rtl,
             dragEnabled = !showEnd,
-            onVerticalSwipe = if (enlargeAvailable) ({ up -> enlarged = up }) else null,
+            onVerticalSwipe = if (enlargeAvailable) ({ up ->
+                if (!up) showing = false
+                else scope.launch {
+                    val regions = TextRegionDetector.readingOrder(vm.textFor(flip.page), rtl) // espera o OCR se preciso
+                    if (regions.isEmpty()) return@launch
+                    selected = when {
+                        !showing && selected >= 0 -> selected.coerceAtMost(regions.lastIndex) // volta ao que estava
+                        else -> (selected + 1).coerceAtMost(regions.lastIndex)              // próximo
+                    }
+                    showing = true
+                }
+            }) else null,
             onTap = { zone ->
                 when (zone) {
                     TapZone.CENTER -> showUi = !showUi
@@ -227,9 +251,9 @@ private fun ReaderContent(
         ) { index, role ->
             PageImage(
                 url = data.pages[index],
-                regions = vm.textRegions[index].orEmpty(),
+                region = if (role == PageRole.CURRENT) ordered?.getOrNull(selected) else null,
                 scale = settings.textScale,
-                amount = { if (role == PageRole.CURRENT) enlargeAmount else 0f },
+                amount = { if (role == PageRole.CURRENT) pop.value else 0f },
             )
         }
         AnimatedVisibility(visible = showEnd, enter = fadeIn(), exit = fadeOut()) {
@@ -277,8 +301,12 @@ private fun ReaderContent(
             ) {
                 if (enlargeAvailable) {
                     Text(
-                        if (enlarged) "Textos ampliados · deslize para baixo para voltar"
-                        else "Deslize para cima para aumentar os textos",
+                        when {
+                            ordered == null -> "Lendo os textos desta página…"
+                            ordered.isEmpty() -> "Nenhum balão de fala encontrado nesta página"
+                            showing -> "Balão ${selected + 1} de ${ordered.size} · ↑ próximo · ↓ fechar"
+                            else -> "${ordered.size} balões · deslize para cima para ampliar"
+                        },
                         style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted,
                     )
                 }
@@ -374,7 +402,7 @@ private fun EndCard(data: ReaderData, onOpenChapter: (String) -> Unit, modifier:
  * é redesenhada maior, centralizada no mesmo lugar, por cima do desenho.
  */
 @Composable
-private fun PageImage(url: String, regions: List<Rect>, scale: Float, amount: () -> Float) {
+private fun PageImage(url: String, region: Rect?, scale: Float, amount: () -> Float) {
     val context = LocalContext.current
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         var ratio by remember(url) { mutableStateOf<Float?>(null) }
@@ -397,8 +425,8 @@ private fun PageImage(url: String, regions: List<Rect>, scale: Float, amount: ()
                     drawContent()
                     val a = amount()
                     val img = image
-                    if (a <= 0f || img == null || regions.isEmpty()) return@drawWithContent
-                    drawEnlargedText(img, regions, 1f + (scale - 1f) * a, a)
+                    if (a <= 0f || img == null || region == null) return@drawWithContent
+                    drawEnlargedText(img, listOf(region), 1f + (scale - 1f) * a, a)
                 },
         )
         if (r == null && !failed) CircularProgressIndicator(Modifier.size(36.dp))

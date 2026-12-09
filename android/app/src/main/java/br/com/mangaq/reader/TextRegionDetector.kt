@@ -98,6 +98,19 @@ object TextRegionDetector {
         )
     }
 
+    /**
+     * Ordem de leitura: agrupa em "linhas" (balões cujo topo está acima do centro dos da linha)
+     * e ordena cada linha da direita para a esquerda (mangá) ou da esquerda para a direita.
+     */
+    fun readingOrder(regions: List<Rect>, rightToLeft: Boolean): List<Rect> {
+        val rows = mutableListOf<MutableList<Rect>>()
+        for (r in regions.sortedBy { it.top }) {
+            val row = rows.lastOrNull()
+            if (row != null && r.top < row.maxOf { it.center.y }) row += r else rows += mutableListOf(r)
+        }
+        return rows.flatMap { row -> if (rightToLeft) row.sortedByDescending { it.right } else row.sortedBy { it.left } }
+    }
+
     /** Une regiões que se sobrepõem (vários blocos no mesmo balão). */
     private fun merge(rects: List<Rect>): List<Rect> {
         val out = rects.toMutableList()

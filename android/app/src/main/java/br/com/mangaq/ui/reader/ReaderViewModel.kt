@@ -140,6 +140,12 @@ class ReaderViewModel(
 
     fun isAnalyzing(page: Int) = jobs[page]?.isCompleted == false
 
+    /** Regiões de texto da página, esperando o OCR terminar se ainda estiver rodando. */
+    suspend fun textFor(page: Int): List<Rect> {
+        prepareText(page)
+        return runCatching { jobs[page]?.await() }.getOrNull() ?: emptyList()
+    }
+
     private suspend fun loadBitmap(url: String): Bitmap? {
         val req = ImageRequest.Builder(app).data(url).allowHardware(false).size(Size.ORIGINAL).build()
         val result = container.imageLoader.execute(req) as? SuccessResult ?: return null
