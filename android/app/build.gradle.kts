@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "br.com.scanbr"
+    namespace = "br.com.mangaq"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "br.com.scanbr"
+        applicationId = "br.com.mangaq"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
