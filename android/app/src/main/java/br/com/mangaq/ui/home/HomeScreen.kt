@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -148,7 +149,7 @@ fun HomeScreen(onOpenManga: (String) -> Unit, onOpenChapter: (String, String) ->
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(br.com.mangaq.R.drawable.tana_logo),
                 contentDescription = null,
-                modifier = Modifier.width(34.dp),
+                modifier = Modifier.height(30.dp),
             )
             Text("Tana", style = br.com.mangaq.ui.theme.AppType.brand)
             Chip("PT-BR")
