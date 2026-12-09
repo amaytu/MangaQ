@@ -12,6 +12,11 @@ import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
+import androidx.glance.text.TextAlign
+import androidx.glance.layout.width
+import androidx.glance.layout.Row
+import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.LocalSize
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
@@ -59,7 +64,7 @@ import kotlinx.coroutines.launch
 class TanaWidget : GlanceAppWidget() {
 
     override val stateDefinition = PreferencesGlanceStateDefinition
-    override val sizeMode = SizeMode.Responsive(setOf(DpSize(110.dp, 170.dp), DpSize(180.dp, 260.dp)))
+    override val sizeMode = SizeMode.Exact // recalcula a capa para cada tamanho do widget
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val container = (context.applicationContext as MangaQApp).container
@@ -88,37 +93,77 @@ class TanaWidget : GlanceAppWidget() {
                 putExtra(MainActivity.EXTRA_CHAPTER, entry.chapterId)
             }
         }
-        Column(
-            GlanceModifier.fillMaxSize().background(INK).cornerRadius(18.dp).padding(8.dp).clickable(actionStartActivity(open)),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        val root = GlanceModifier.fillMaxSize().background(INK).cornerRadius(18.dp).padding(PAD).clickable(actionStartActivity(open))
+        if (entry == null) {
+            Box(root, contentAlignment = Alignment.Center) {
+                Text("Comece a ler algo no Tana para aparecer aqui", style = TextStyle(color = ColorProvider(PAPER_MUTED), fontSize = 12.sp))
+            }
+            return
+        }
+
+        // A capa nunca é cortada: o tamanho dela é calculado a partir do espaço do widget
+        // e da proporção real da imagem; o que sobra vira borda e espaço para o texto.
+        val size = LocalSize.current
+        val w = size.width - PAD * 2
+        val h = size.height - PAD * 2
+        val ratio = coverBitmap?.let { it.width.toFloat() / it.height } ?: (2f / 3f) // largura/altura
+        val sideBySide = w - h * ratio >= SIDE_TEXT_MIN
+
+        if (sideBySide) {
+            // largo ou quadrado (3x3, 4x2…): capa inteira à esquerda, texto à direita
+            Row(root, verticalAlignment = Alignment.CenterVertically) {
+                Cover(entry, coverBitmap, DpSize(h * ratio, h))
+                Column(GlanceModifier.defaultWeight().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Info(entry, titleLines = if (h >= 140.dp) 3 else 2, big = h >= 140.dp)
+                }
+            }
+        } else {
+            // estreito (2x3…): capa inteira em cima, centralizada, texto embaixo
+            val coverH = minOf(h - BOTTOM_TEXT, w / ratio).coerceAtLeast(40.dp)
+            Column(root, horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
+                Cover(entry, coverBitmap, DpSize(coverH * ratio, coverH))
+                Spacer(GlanceModifier.height(6.dp))
+                Info(entry, titleLines = 1, big = false, centered = true)
+            }
+        }
+    }
+
+    @Composable
+    private fun Cover(entry: HistoryEntry, bitmap: Bitmap?, size: DpSize) {
+        Box(
+            GlanceModifier.width(size.width).height(size.height).cornerRadius(10.dp).background(CHARCOAL),
+            contentAlignment = Alignment.Center,
         ) {
-            if (entry == null) {
-                Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        "Comece a ler algo no Tana para aparecer aqui",
-                        style = TextStyle(color = ColorProvider(PAPER_MUTED), fontSize = 12.sp),
-                    )
-                }
-                return@Column
+            if (bitmap != null) {
+                Image(ImageProvider(bitmap), contentDescription = entry.mangaTitle, contentScale = ContentScale.Fit,
+                    modifier = GlanceModifier.fillMaxSize().cornerRadius(10.dp))
+            } else {
+                Image(ImageProvider(R.drawable.tana_logo), contentDescription = null, modifier = GlanceModifier.height(40.dp))
             }
-            Box(GlanceModifier.defaultWeight().fillMaxWidth().cornerRadius(12.dp).background(CHARCOAL), contentAlignment = Alignment.Center) {
-                if (coverBitmap != null) {
-                    Image(ImageProvider(coverBitmap), contentDescription = entry.mangaTitle, contentScale = ContentScale.Crop, modifier = GlanceModifier.fillMaxSize().cornerRadius(12.dp))
-                } else {
-                    Image(ImageProvider(R.drawable.tana_logo), contentDescription = null, modifier = GlanceModifier.height(48.dp))
-                }
-            }
-            Spacer(GlanceModifier.height(6.dp))
-            Text(
-                entry.mangaTitle,
-                maxLines = 1,
-                style = TextStyle(color = ColorProvider(PAPER), fontSize = 13.sp, fontWeight = FontWeight.Bold),
+        }
+    }
+
+    @Composable
+    private fun Info(entry: HistoryEntry, titleLines: Int, big: Boolean, centered: Boolean = false) {
+        val align = if (centered) TextAlign.Center else TextAlign.Start
+        Text(entry.mangaTitle, maxLines = titleLines,
+            style = TextStyle(color = ColorProvider(PAPER), fontSize = if (big) 15.sp else 13.sp, fontWeight = FontWeight.Bold, textAlign = align))
+        Spacer(GlanceModifier.height(4.dp))
+        val cap = entry.chapterLabel.substringBefore(" · ")
+        val page = "pág. ${entry.page + 1}/${entry.totalPages}"
+        if (big) {
+            Text(cap, maxLines = 1, style = TextStyle(color = ColorProvider(BLUE), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+            Text(page, maxLines = 1, style = TextStyle(color = ColorProvider(PAPER_MUTED), fontSize = 12.sp))
+            Spacer(GlanceModifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = if (entry.totalPages > 0) (entry.page + 1f) / entry.totalPages else 0f,
+                modifier = GlanceModifier.fillMaxWidth().height(4.dp),
+                color = ColorProvider(BLUE), backgroundColor = ColorProvider(CHARCOAL),
             )
-            Text(
-                "${entry.chapterLabel.substringBefore(" · ")} · pág. ${entry.page + 1}/${entry.totalPages}",
-                maxLines = 1,
-                style = TextStyle(color = ColorProvider(BLUE), fontSize = 11.sp),
-            )
+            Spacer(GlanceModifier.height(8.dp))
+            Text("Toque para continuar", maxLines = 1, style = TextStyle(color = ColorProvider(PAPER_MUTED), fontSize = 11.sp))
+        } else {
+            Text("$cap · $page", maxLines = 1, style = TextStyle(color = ColorProvider(BLUE), fontSize = 11.sp, textAlign = align))
         }
     }
 
@@ -137,6 +182,12 @@ class TanaWidget : GlanceAppWidget() {
         /** Obra escolhida para este widget (ou [LAST] = sempre a última lida). */
         val MANGA_KEY: Preferences.Key<String> = stringPreferencesKey("widget_manga")
         const val LAST = "__last__"
+
+        private val PAD = 10.dp
+        /** Largura mínima que sobra ao lado da capa para pôr o texto à direita. */
+        private val SIDE_TEXT_MIN = 72.dp
+        /** Altura reservada para título + capítulo quando o texto fica embaixo. */
+        private val BOTTOM_TEXT = 40.dp
 
         private val INK = Color(0xFF14171E)
         private val CHARCOAL = Color(0xFF212733)
