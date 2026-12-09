@@ -40,24 +40,41 @@ public static class ContentEndpoints
         return app;
     }
 
-    private static async Task<IResult> Home(ContentService svc, CancellationToken ct, ContentType type = ContentType.Manga) =>
-        Results.Ok(await svc.HomeAsync(type, ct));
+    private static async Task<IResult> Home(ContentService svc, CancellationToken ct, [FromQuery] string type = "manga")
+    {
+        if (!TryEnum<ContentType>(type, out var t)) return Invalid("type", type);
+        return Results.Ok(await svc.HomeAsync(t, ct));
+    }
 
     private static async Task<IResult> Search(
         ContentService svc,
         CancellationToken ct,
         [FromQuery] string? q = null,
-        [FromQuery] ContentType? type = null,
+        [FromQuery] string? type = null,
         [FromQuery] string[]? genre = null,
-        [FromQuery] PubStatus[]? status = null,
-        [FromQuery] SortOrder sort = SortOrder.Popular,
+        [FromQuery] string[]? status = null,
+        [FromQuery] string sort = "popular",
         [FromQuery] int offset = 0,
         [FromQuery] int limit = 30)
     {
         if (limit is < 1 or > 100) return Results.Problem("limit deve estar entre 1 e 100.", statusCode: 400);
         if (offset is < 0 or > 10_000) return Results.Problem("offset deve estar entre 0 e 10000.", statusCode: 400);
 
-        var query = new MangaQuery(q, type, genre, status, sort, Offset: offset, Limit: limit);
+        ContentType? typeValue = null;
+        if (type is not null)
+        {
+            if (!TryEnum<ContentType>(type, out var t)) return Invalid("type", type);
+            typeValue = t;
+        }
+        if (!TryEnum<SortOrder>(sort, out var sortValue)) return Invalid("sort", sort);
+        var statusValues = new List<PubStatus>();
+        foreach (var st in status ?? [])
+        {
+            if (!TryEnum<PubStatus>(st, out var v)) return Invalid("status", st);
+            statusValues.Add(v);
+        }
+
+        var query = new MangaQuery(q, typeValue, genre, statusValues, sortValue, Offset: offset, Limit: limit);
         return Results.Ok(await svc.SearchAsync(query, ct));
     }
 
@@ -74,6 +91,20 @@ public static class ContentEndpoints
 
     private static async Task<IResult> Pages(string id, ContentService svc, CancellationToken ct, bool dataSaver = false) =>
         Results.Ok(await svc.PagesAsync(id, dataSaver, ct));
+
+    /// <summary>Enums na query string sem diferenciar maiúsculas (manga, Manga, MANGA).</summary>
+    private static bool TryEnum<T>(string? value, out T result) where T : struct, Enum =>
+        Enum.TryParse(value, ignoreCase: true, out result) && Enum.IsDefined(result);
+
+    private static IResult Invalid(string param, string? value) =>
+        Results.Problem($"Valor inválido para '{param}': {value}. Aceitos: {string.Join(", ", ValidValues(param))}.", statusCode: 400);
+
+    private static IEnumerable<string> ValidValues(string param) => (param switch
+    {
+        "type" => Enum.GetNames<ContentType>(),
+        "sort" => Enum.GetNames<SortOrder>(),
+        _ => Enum.GetNames<PubStatus>(),
+    }).Select(n => char.ToLowerInvariant(n[0]) + n[1..]);
 
     private static async Task<IResult> Genres(ContentService svc, CancellationToken ct) =>
         Results.Ok(await svc.GenresAsync(ct));

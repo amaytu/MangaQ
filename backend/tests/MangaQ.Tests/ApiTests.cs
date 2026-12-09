@@ -125,6 +125,16 @@ public class ApiTests(WebApplicationFactory<Program> factory) : IClassFixture<We
         Assert.False(json.GetProperty("hasMore").GetBoolean());
     }
 
+    [Theory]
+    [InlineData("/api/v1/manga?type=novela")]
+    [InlineData("/api/v1/manga?sort=aleatorio")]
+    [InlineData("/api/v1/home?type=xyz")]
+    public async Task Invalid_enum_values_return_400(string url)
+    {
+        var r = await Client().GetAsync(url);
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+    }
+
     [Fact]
     public async Task Search_rejects_invalid_limit()
     {
