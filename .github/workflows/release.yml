@@ -1,12 +1,19 @@
 name: Release
 
-# Publica uma Release quando uma tag v* é enviada (ex.: git tag v0.1 && git push origin v0.1).
+# Publica uma Release de duas formas:
+#  - enviando uma tag v*            (git tag v0.1 && git push origin v0.1)
+#  - enviando uma branch release/v* (git push origin HEAD:release/v0.1) — a tag é criada pela Action
 on:
   push:
     tags: ["v*"]
+    branches: ["release/v*"]
 
 permissions:
   contents: write
+
+env:
+  # v0.1 tanto para refs/tags/v0.1 quanto para refs/heads/release/v0.1
+  VERSION: ${{ github.ref_name }}
 
 jobs:
   android:
@@ -24,7 +31,7 @@ jobs:
         working-directory: android
         run: gradle assembleDebug --stacktrace
       - name: Renomeia APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk "MangaQ-${GITHUB_REF_NAME}.apk"
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "MangaQ-${VERSION#release/}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: apk
@@ -44,7 +51,7 @@ jobs:
         working-directory: backend
         run: dotnet publish src/MangaQ.Api/MangaQ.Api.csproj -c Release -o ../publish
       - name: Zip
-        run: cd publish && zip -qr "../MangaQ-Backend-${GITHUB_REF_NAME}.zip" .
+        run: cd publish && zip -qr "../MangaQ-Backend-${VERSION#release/}.zip" .
       - uses: actions/upload-artifact@v4
         with:
           name: backend
@@ -63,9 +70,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES=".github/release-notes/${GITHUB_REF_NAME}.md"
+          TAG="${VERSION#release/}"
+          NOTES=".github/release-notes/${TAG}.md"
           [ -f "$NOTES" ] || NOTES=/dev/null
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "MangaQ ${GITHUB_REF_NAME}" \
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "MangaQ ${TAG}" \
             --notes-file "$NOTES" \
             --prerelease
