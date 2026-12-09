@@ -45,6 +45,10 @@ data class Manga(
     val year: Int?,
     val authors: List<String>,
     val tags: List<String>,
+    /** Formato de webtoon/tira longa (não é HQ tradicional). */
+    val isWebtoon: Boolean = false,
+    /** erotica/pornographic: nunca exibido. */
+    val isAdult: Boolean = false,
 )
 
 data class Chapter(
@@ -171,6 +175,8 @@ fun MangaDto.toDomain(): Manga {
         tags = a.tags.filter { it.attributes.group == "genre" || it.attributes.group == "theme" }
             .mapNotNull { it.attributes.name["en"] }
             .map(PtBr::tag),
+        isWebtoon = a.tags.any { it.attributes.name["en"] in WEBTOON_TAGS },
+        isAdult = a.contentRating in br.com.mangaq.data.api.BLOCKED_RATINGS,
     )
 }
 
@@ -186,9 +192,14 @@ fun ChapterDto.toDomain(): Chapter = Chapter(
     readableAt = attributes.readableAt,
 )
 
+/** Tags de formato que indicam webtoon (ficam fora da aba HQs). */
+val WEBTOON_TAGS = setOf("Long Strip", "Web Comic")
+
 /** Capítulo recente: precisa de includes[]=manga para ter o título. */
 fun ChapterDto.toRecent(): RecentChapter? {
     val mangaRel = relationships.firstOrNull { it.type == "manga" } ?: return null
+    val rating = mangaRel.attributes?.get("contentRating")?.jsonPrimitive?.contentOrNull
+    if (rating in br.com.mangaq.data.api.BLOCKED_RATINGS) return null
     val title = mangaRel.attributes?.let { TitleResolver.resolve(it) } ?: return null
     return RecentChapter(toDomain(), title, mangaRel.id, coverUrl = null)
 }

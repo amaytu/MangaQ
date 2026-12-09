@@ -13,7 +13,12 @@ import retrofit2.http.QueryMap
 /** Idioma fixo do app: tudo que é capítulo/tradução passa por aqui. */
 const val LANG_PT_BR = "pt-br"
 
+/**
+ * Classificações permitidas. "erotica" e "pornographic" NUNCA são pedidas à API
+ * e, se aparecerem mesmo assim, são barradas em MangaRepository (bloqueio fixo, sem ajuste).
+ */
 val SAFE_RATINGS = listOf("safe", "suggestive")
+val BLOCKED_RATINGS = setOf("erotica", "pornographic")
 
 interface MangaDexApi {
 
@@ -25,6 +30,7 @@ interface MangaDexApi {
         @Query("availableTranslatedLanguage[]") available: List<String> = listOf(LANG_PT_BR),
         @Query("originalLanguage[]") originalLanguages: List<String>? = null,
         @Query("includedTags[]") includedTags: List<String>? = null,
+        @Query("excludedTags[]") excludedTags: List<String>? = null,
         @Query("status[]") status: List<String>? = null,
         @Query("contentRating[]") ratings: List<String> = SAFE_RATINGS,
         @Query("includes[]") includes: List<String> = listOf("cover_art"),

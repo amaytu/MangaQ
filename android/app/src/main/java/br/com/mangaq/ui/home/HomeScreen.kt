@@ -69,6 +69,9 @@ class HomeViewModel(private val repo: MangaRepository) : ViewModel() {
         private set
     var popular by mutableStateOf<List<Manga>>(emptyList())
         private set
+    /** Só na aba HQs: quadrinhos de super-herói. */
+    var heroes by mutableStateOf<List<Manga>>(emptyList())
+        private set
     var hasMore by mutableStateOf(true)
         private set
     var loadingMore by mutableStateOf(false)
@@ -86,12 +89,14 @@ class HomeViewModel(private val repo: MangaRepository) : ViewModel() {
             try {
                 // coroutineScope: se uma busca falhar, o erro cai no catch abaixo
                 // em vez de cancelar o viewModelScope e derrubar o app.
-                val (rec, page) = coroutineScope {
+                val (rec, page, hero) = coroutineScope {
                     val r = async { repo.recent(type) }
                     val p = async { repo.popular(type) }
-                    r.await() to p.await()
+                    val h = async { if (type == ContentType.HQ) repo.superheroes().items else emptyList() }
+                    Triple(r.await(), p.await(), h.await())
                 }
                 recent = rec
+                heroes = hero
                 popular = page.items
                 hasMore = page.hasMore
                 state = UiState.Ready(Unit)
@@ -170,6 +175,16 @@ fun HomeScreen(onOpenManga: (String) -> Unit, onOpenChapter: (String, String) ->
                         item(span = { GridItemSpan(3) }) { SectionTitle("Capítulos recentes em PT-BR") }
                         items(vm.recent, span = { GridItemSpan(3) }, key = { "r" + it.chapter.id }) { r ->
                             RecentRow(r, onClick = { onOpenChapter(r.mangaId, r.chapter.id) }, onCover = { onOpenManga(r.mangaId) })
+                        }
+                    }
+                    if (vm.heroes.isNotEmpty()) {
+                        item(span = { GridItemSpan(3) }) { SectionTitle("Super-heróis") }
+                        item(span = { GridItemSpan(3) }) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(vm.heroes, key = { "h" + it.id }) { m ->
+                                    MangaCard(m, onClick = { onOpenManga(m.id) }, modifier = Modifier.width(112.dp))
+                                }
+                            }
                         }
                     }
                     item(span = { GridItemSpan(3) }) { SectionTitle("Populares com tradução") }

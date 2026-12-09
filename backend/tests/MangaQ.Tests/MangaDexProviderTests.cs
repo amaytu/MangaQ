@@ -95,6 +95,17 @@ public class MangaDexProviderTests
         Assert.Contains("order[relevance]=desc", url); // com texto, "populares" vira relevância
     }
 
+    [Theory]
+    [InlineData("pornographic")]
+    [InlineData("erotica")]
+    public async Task Adult_content_is_never_served(string rating)
+    {
+        var json = FakeHandler.Fixture("manga.json").Replace("\"suggestive\"", $"\"{rating}\"");
+        var (provider, _) = Create(_ => (HttpStatusCode.OK, json));
+
+        await Assert.ThrowsAsync<ContentNotFoundException>(() => provider.GetMangaAsync("m-1", CancellationToken.None));
+    }
+
     [Fact]
     public async Task Not_found_becomes_domain_exception()
     {

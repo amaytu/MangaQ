@@ -133,7 +133,7 @@ private fun ReaderContent(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val view = LocalView.current
-    var showUi by remember { mutableStateOf(true) }
+    var showUi by remember { mutableStateOf(settings.showReaderControls) }
     var showSheet by remember { mutableStateOf(false) }
     var showEnd by remember { mutableStateOf(false) }
 

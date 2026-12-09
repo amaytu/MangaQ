@@ -92,6 +92,9 @@ fun SettingsScreen() {
             }
             Text("Manhwas e manhuas abrem na vertical; HQs, da esquerda para a direita.", style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
         }
+        Toggle("Mostrar controles ao abrir", "Barras do leitor visíveis ao abrir um capítulo. Desligado: toque no centro da página para mostrar.", s.showReaderControls) {
+            scope.launch { repo.setShowReaderControls(it) }
+        }
         Toggle("Manter tela ligada", "Evita que a tela apague durante a leitura.", s.keepScreenOn) {
             scope.launch { repo.setKeepScreenOn(it) }
         }

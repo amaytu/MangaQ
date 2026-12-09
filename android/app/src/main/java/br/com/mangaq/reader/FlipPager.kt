@@ -31,6 +31,9 @@ import kotlin.math.abs
 
 enum class TapZone { LEFT, CENTER, RIGHT }
 
+/** Fração mínima da largura arrastada para virar a página (~1,5%). */
+private const val MIN_DRAG = 0.015f
+
 /** Papel que cada página exerce durante a troca. */
 enum class PageRole { CURRENT, UNDER, TURNING }
 
@@ -123,8 +126,9 @@ fun FlipPager(
                     onDragEnd = {
                         val p = state.progress
                         val target = when {
-                            p > 0.25f -> 1f
-                            p < -0.25f -> -1f
+                            // Qualquer arrasto lateral (além do "touch slop") já vira a página.
+                            p > MIN_DRAG -> 1f
+                            p < -MIN_DRAG -> -1f
                             else -> 0f
                         }
                         scope.launch { state.settle(target) }

@@ -46,7 +46,8 @@ public sealed class MangaDexProvider(HttpClient http, MangaDexOptions options) :
         url.Add($"order[{field}]", dir);
 
         var res = await GetAsync<MdList<MdManga>>(url.ToString(), "Busca", "", ct);
-        return new PagedResult<MangaSummary>(res.Data.Select(MangaDexMapper.ToSummary).ToList(), res.Offset, res.Limit, res.Total);
+        var items = res.Data.Where(m => !MangaDexMapper.IsAdult(m.Attributes.ContentRating)).Select(MangaDexMapper.ToSummary).ToList();
+        return new PagedResult<MangaSummary>(items, res.Offset, res.Limit, res.Total);
     }
 
     public async Task<MangaDetails> GetMangaAsync(string mangaId, CancellationToken ct)
@@ -54,6 +55,8 @@ public sealed class MangaDexProvider(HttpClient http, MangaDexOptions options) :
         var url = new UrlBuilder($"manga/{Uri.EscapeDataString(mangaId)}")
             .Add("includes[]", "cover_art").Add("includes[]", "author").Add("includes[]", "artist");
         var res = await GetAsync<MdEntity<MdManga>>(url.ToString(), "Obra", mangaId, ct);
+        if (MangaDexMapper.IsAdult(res.Data.Attributes.ContentRating))
+            throw new ContentNotFoundException("Obra", mangaId); // conteúdo adulto nunca é servido
         return MangaDexMapper.ToDetails(res.Data);
     }
 
@@ -85,6 +88,9 @@ public sealed class MangaDexProvider(HttpClient http, MangaDexOptions options) :
         var res = await GetAsync<MdEntity<MdChapter>>(url.ToString(), "Capítulo", chapterId, ct);
         if (!string.Equals(res.Data.Attributes.TranslatedLanguage, Lang.PtBr, StringComparison.OrdinalIgnoreCase))
             throw new ContentNotFoundException("Capítulo em PT-BR", chapterId); // regra do app: só PT-BR
+        var mangaRel = res.Data.Relationships?.FirstOrDefault(r => r.Type == "manga");
+        if (MangaDexMapper.IsAdult(MdJson.String(mangaRel?.Attributes, "contentRating")))
+            throw new ContentNotFoundException("Capítulo", chapterId);
         return MangaDexMapper.ToChapter(res.Data);
     }
 

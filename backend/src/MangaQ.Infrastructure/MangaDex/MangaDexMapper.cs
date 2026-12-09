@@ -88,7 +88,7 @@ internal static class MangaDexMapper
         var mangaRel = c.Relationships?.FirstOrDefault(r => r.Type == "manga");
         if (mangaRel?.Attributes is not { ValueKind: JsonValueKind.Object } attrs) return null;
         var mangaAttrs = attrs.Deserialize<MdMangaAttributes>(MdJson.Options);
-        if (mangaAttrs is null) return null;
+        if (mangaAttrs is null || IsAdult(mangaAttrs.ContentRating)) return null;
         var summary = new MangaSummary(
             mangaRel.Id, ResolveTitle(mangaAttrs), CoverUrl: null,
             ContentTypes.FromLanguage(mangaAttrs.OriginalLanguage), ParseStatus(mangaAttrs.Status), mangaAttrs.Year);
@@ -102,6 +102,9 @@ internal static class MangaDexMapper
     public static bool IsReadable(MdChapter c) =>
         c.Attributes.ExternalUrl is null && c.Attributes.Pages > 0
         && string.Equals(c.Attributes.TranslatedLanguage, Lang.PtBr, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Bloqueio fixo: erotica e pornographic nunca são exibidos.</summary>
+    public static bool IsAdult(string? contentRating) => contentRating is "erotica" or "pornographic";
 
     public static PubStatus? ParseStatus(string? s) => s switch
     {

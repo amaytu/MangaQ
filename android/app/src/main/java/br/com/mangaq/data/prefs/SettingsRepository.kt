@@ -27,6 +27,8 @@ data class ReaderSettings(
     val dataSaver: Boolean = false,
     /** Mantém a tela ligada durante a leitura. */
     val keepScreenOn: Boolean = true,
+    /** Mostra as barras do leitor ao abrir um capítulo (padrão: ocultas; toque no centro mostra). */
+    val showReaderControls: Boolean = false,
     /** Sentido padrão para mangás (japoneses). */
     val mangaDirection: ReadingDirection = ReadingDirection.RIGHT_TO_LEFT,
 )
@@ -57,6 +59,7 @@ class SettingsRepository(private val context: Context) {
         val balloonZoomManga = booleanPreferencesKey("balloon_zoom_manga")
         val dataSaver = booleanPreferencesKey("data_saver")
         val keepScreenOn = booleanPreferencesKey("keep_screen_on")
+        val showReaderControls = booleanPreferencesKey("show_reader_controls")
         val mangaDirection = stringPreferencesKey("manga_direction")
         val favorites = stringSetPreferencesKey("favorites")
         val readChapters = stringSetPreferencesKey("read_chapters")
@@ -72,6 +75,7 @@ class SettingsRepository(private val context: Context) {
             balloonZoomManga = p[Keys.balloonZoomManga] ?: false,
             dataSaver = p[Keys.dataSaver] ?: false,
             keepScreenOn = p[Keys.keepScreenOn] ?: true,
+            showReaderControls = p[Keys.showReaderControls] ?: false,
             mangaDirection = p[Keys.mangaDirection]?.let { runCatching { ReadingDirection.valueOf(it) }.getOrNull() }
                 ?: ReadingDirection.RIGHT_TO_LEFT,
         )
@@ -82,6 +86,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setBalloonZoomManga(v: Boolean) = set(Keys.balloonZoomManga, v)
     suspend fun setDataSaver(v: Boolean) = set(Keys.dataSaver, v)
     suspend fun setKeepScreenOn(v: Boolean) = set(Keys.keepScreenOn, v)
+    suspend fun setShowReaderControls(v: Boolean) = set(Keys.showReaderControls, v)
     suspend fun setMangaDirection(v: ReadingDirection) = set(Keys.mangaDirection, v.name)
 
     // --- Favoritos ----------------------------------------------------------
