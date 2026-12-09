@@ -64,7 +64,10 @@ data class Chapter(
     val scanGroup: String,
     val pages: Int,
     val readableAt: String?,
+    /** "pt-br" ou "pt" (scan brasileira que marcou o idioma só como português). */
+    val language: String = "pt-br",
 ) {
+    val numberValue: Float? get() = number?.replace(',', '.')?.toFloatOrNull()
     val label: String
         get() = buildString {
             append(if (number != null) "Cap. $number" else "Oneshot")
@@ -192,10 +195,13 @@ fun ChapterDto.toDomain(): Chapter = Chapter(
     number = attributes.chapter,
     volume = attributes.volume,
     title = attributes.title,
-    scanGroup = relationships.firstOrNull { it.type == "scanlation_group" }
-        ?.attributes?.get("name")?.jsonPrimitive?.contentOrNull ?: "Scan desconhecida",
+    // capítulos feitos em parceria têm mais de um grupo; sem grupo = enviado por usuário
+    scanGroup = relationships.filter { it.type == "scanlation_group" }
+        .mapNotNull { it.attributes?.get("name")?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank) }
+        .distinct().joinToString(" & ").ifBlank { "Sem grupo" },
     pages = attributes.pages,
     readableAt = attributes.readableAt,
+    language = attributes.translatedLanguage.ifBlank { "pt-br" },
 )
 
 /** Tags de formato que indicam webtoon (ficam fora da aba HQs). */

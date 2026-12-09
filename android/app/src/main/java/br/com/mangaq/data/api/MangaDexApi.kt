@@ -14,6 +14,12 @@ import retrofit2.http.QueryMap
 const val LANG_PT_BR = "pt-br"
 
 /**
+ * Português sem região. Muitas scans brasileiras marcam o capítulo só como "pt";
+ * esses capítulos entram apenas quando não existe a versão pt-br do mesmo número.
+ */
+const val LANG_PT = "pt"
+
+/**
  * Classificações permitidas. "erotica" e "pornographic" NUNCA são pedidas à API
  * e, se aparecerem mesmo assim, são barradas em MangaRepository (bloqueio fixo, sem ajuste).
  */

@@ -74,10 +74,29 @@ public class MangaDexProviderTests
         var chapters = await provider.GetChaptersAsync("m-1", CancellationToken.None);
 
         Assert.Contains("translatedLanguage[]=pt-br", handler.Requests.Single());
+        Assert.Contains("translatedLanguage[]=pt&", handler.Requests.Single());
         Assert.Equal(new[] { "ch-2", "ch-1" }, chapters.Select(c => c.Id));
         Assert.Equal("Cap. 2 · O retorno", chapters[0].Label);
         Assert.Equal("Nova Aurora Scans", chapters[0].ScanGroup);
-        Assert.Equal("Scan desconhecida", chapters[1].ScanGroup);
+        Assert.Equal("Sem grupo", chapters[1].ScanGroup);
+    }
+
+    private static ChapterSummary Ch(string id, string? n, string lang, int day = 1, string group = "G") =>
+        new(id, "m", n, null, null, "", group, 10, new DateTimeOffset(2026, 12, day, 0, 0, 0, TimeSpan.Zero), lang);
+
+    [Fact]
+    public void Pt_chapters_only_fill_gaps_left_by_ptbr_and_all_groups_are_kept()
+    {
+        var merged = MangaDexMapper.MergeLanguages([
+            Ch("br-2a", "2", "pt-br", 3, "A"),
+            Ch("br-2b", "2", "pt-br", 5, "B"),   // outro grupo, mesmo número: fica
+            Ch("pt-2", "2", "pt"),               // já existe em pt-br: sai
+            Ch("pt-3", "3", "pt"),               // só existe em pt: entra
+            Ch("br-10", "10", "pt-br"),          // ordem numérica, não alfabética
+            Ch("br-1.5", "1,5", "pt-br"),
+        ]);
+
+        Assert.Equal(new[] { "br-10", "pt-3", "br-2b", "br-2a", "br-1.5" }, merged.Select(c => c.Id));
     }
 
     [Fact]

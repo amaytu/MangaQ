@@ -6,6 +6,9 @@ namespace MangaQ.Core;
 public static class Lang
 {
     public const string PtBr = "pt-br";
+
+    /// <summary>Português sem região: scans brasileiras que não marcaram "pt-br". Só entra como reserva.</summary>
+    public const string Pt = "pt";
 }
 
 public enum ContentType { Manga, Manhwa, Manhua, Hq }
@@ -91,7 +94,8 @@ public sealed record ChapterSummary(
     string Label,
     string ScanGroup,
     int Pages,
-    DateTimeOffset? PublishedAt);
+    DateTimeOffset? PublishedAt,
+    string Language = Lang.PtBr);
 
 public sealed record ChapterDetails(
     ChapterSummary Chapter,

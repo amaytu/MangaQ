@@ -75,12 +75,44 @@ internal static class MangaDexMapper
             Volume: a.Volume,
             Title: string.IsNullOrWhiteSpace(a.Title) ? null : a.Title,
             Label: PtBr.ChapterLabel(a.Chapter, a.Title),
-            ScanGroup: rels.FirstOrDefault(r => r.Type == "scanlation_group") is { } g
-                ? MdJson.String(g.Attributes, "name") ?? "Scan desconhecida"
-                : "Scan desconhecida",
+            ScanGroup: GroupNames(rels),
             Pages: a.Pages,
-            PublishedAt: a.ReadableAt ?? a.PublishAt);
+            PublishedAt: a.ReadableAt ?? a.PublishAt,
+            Language: string.IsNullOrWhiteSpace(a.TranslatedLanguage) ? Lang.PtBr : a.TranslatedLanguage);
     }
+
+    /// <summary>Capítulos em parceria têm vários grupos ("A &amp; B"); sem grupo = enviado por usuário.</summary>
+    private static string GroupNames(IEnumerable<MdRelationship> rels)
+    {
+        var names = rels.Where(r => r.Type == "scanlation_group")
+            .Select(r => MdJson.String(r.Attributes, "name"))
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Distinct()
+            .ToList();
+        return names.Count == 0 ? "Sem grupo" : string.Join(" & ", names);
+    }
+
+    /// <summary>
+    /// Junta pt-br e pt: um capítulo "pt" só entra quando aquele número não tem versão pt-br.
+    /// Ordena por número (numérico) decrescente e, no empate, pelo mais recente.
+    /// </summary>
+    public static IReadOnlyList<ChapterSummary> MergeLanguages(IEnumerable<ChapterSummary> all)
+    {
+        var list = all.DistinctBy(c => c.Id).ToList();
+        var br = list.Where(c => c.Language == Lang.PtBr).ToList();
+        var brNumbers = br.Select(c => Num(c.Number)).OfType<decimal>().ToHashSet();
+        var brHasOneshot = br.Any(c => Num(c.Number) is null);
+        var pt = list.Where(c => c.Language != Lang.PtBr)
+            .Where(c => Num(c.Number) is { } n ? !brNumbers.Contains(n) : !brHasOneshot);
+        return br.Concat(pt)
+            .OrderByDescending(c => Num(c.Number) ?? -1m)
+            .ThenByDescending(c => c.PublishedAt ?? DateTimeOffset.MinValue)
+            .ToList();
+    }
+
+    private static decimal? Num(string? n) =>
+        decimal.TryParse(n?.Replace(',', '.'), System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
 
     /// <summary>Capítulo recente com a obra embutida (precisa de includes[]=manga).</summary>
     public static RecentChapter? ToRecent(MdChapter c)

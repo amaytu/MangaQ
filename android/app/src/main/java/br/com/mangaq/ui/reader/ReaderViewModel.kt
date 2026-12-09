@@ -131,9 +131,9 @@ class ReaderViewModel(
 
     /** Anterior/próximo por número; prefere a mesma scan quando há mais de uma versão. */
     fun neighbours(current: Chapter): Pair<Chapter?, Chapter?> {
-        val n = current.number?.toFloatOrNull() ?: return null to null
+        val n = current.numberValue ?: return null to null
         fun pick(list: List<Chapter>) = list.firstOrNull { it.scanGroup == current.scanGroup } ?: list.firstOrNull()
-        val byNumber = allChapters.filter { it.number?.toFloatOrNull() != null }.groupBy { it.number!!.toFloat() }
+        val byNumber = allChapters.filter { it.numberValue != null }.groupBy { it.numberValue!! }
         val prevNum = byNumber.keys.filter { it < n }.maxOrNull()
         val nextNum = byNumber.keys.filter { it > n }.minOrNull()
         return prevNum?.let { pick(byNumber.getValue(it)) } to nextNum?.let { pick(byNumber.getValue(it)) }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RemoveDone
 import androidx.compose.material.icons.outlined.Share
@@ -131,7 +132,13 @@ fun DetailsScreen(mangaId: String, onBack: () -> Unit, onOpenChapter: (String, S
             val m = s.data.manga
             val scans = remember(s.data.chapters) { s.data.chapters.map { it.scanGroup }.distinct() }
             val filtered = s.data.chapters.filter { vm.scanFilter == null || it.scanGroup == vm.scanFilter }
-            val chapters = if (vm.newestFirst) filtered else filtered.asReversed()
+            // uma linha por número de capítulo; as versões de outros grupos ficam no menu da linha
+            val progressScan = remember(s.data.chapters, progress?.chapterId) {
+                s.data.chapters.firstOrNull { it.id == progress?.chapterId }?.scanGroup
+            }
+            val groups = remember(filtered, progressScan, progress?.chapterId) { groupVersions(filtered, progress?.chapterId, progressScan) }
+            val chapters = if (vm.newestFirst) groups else groups.asReversed()
+            val chapterCount = remember(s.data.chapters) { groupVersions(s.data.chapters, null, null).size }
             val isFav = m.id in favorites
             val continueId = progress?.chapterId ?: s.data.chapters.lastOrNull()?.id
             val continueLabel = progress?.let { "Continuar · ${it.chapterLabel}" } ?: "Começar a ler"
@@ -184,7 +191,7 @@ fun DetailsScreen(mangaId: String, onBack: () -> Unit, onOpenChapter: (String, S
                                             listOfNotNull(m.type.label.dropLast(1), m.status, m.year?.toString()).joinToString(" · "),
                                             style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted,
                                         )
-                                        Text("${s.data.chapters.size} capítulos em PT-BR", style = AppType.mono, color = AppColors.TextMuted)
+                                        Text("$chapterCount capítulos em português", style = AppType.mono, color = AppColors.TextMuted)
                                     }
                                 }
                                 Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -228,7 +235,7 @@ fun DetailsScreen(mangaId: String, onBack: () -> Unit, onOpenChapter: (String, S
                     item {
                         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Capítulos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            Chip("Somente PT-BR")
+                            Chip("Português")
                             TextButton(onClick = vm::toggleOrder) { Text(if (vm.newestFirst) "Mais novos" else "Mais antigos") }
                         }
                     }
@@ -241,21 +248,23 @@ fun DetailsScreen(mangaId: String, onBack: () -> Unit, onOpenChapter: (String, S
                             items(scans) { sc -> FilterChip(selected = vm.scanFilter == sc, onClick = { vm.scanFilter = sc }, label = { Text(sc) }) }
                         }
                     }
-                    if (chapters.isEmpty()) item { EmptyBox("Nenhum capítulo em PT-BR hospedado na MangaDex.") }
+                    if (chapters.isEmpty()) item { EmptyBox("Nenhum capítulo em português hospedado na MangaDex.") }
 
                     // --- Capítulos -----------------------------------------------
-                    items(chapters, key = { it.id }) { c ->
-                        val isRead = c.id in read
-                        val isCurrent = progress?.chapterId == c.id
+                    items(chapters, key = { it.main.id }) { g ->
+                        val c = g.main
+                        val isRead = g.versions.any { it.id in read }
+                        val isCurrent = g.versions.any { it.id == progress?.chapterId }
+                        var versionsMenu by remember { mutableStateOf(false) }
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .combinedClickable(
                                     onClick = { onOpenChapter(m.id, c.id) },
-                                    onLongClick = { scope.launch { container.settings.setRead(listOf(c.id), !isRead) } },
+                                    onLongClick = { scope.launch { container.settings.setRead(g.versions.map { it.id }, !isRead) } },
                                     onLongClickLabel = if (isRead) "Marcar como não lido" else "Marcar como lido",
                                 )
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                                .padding(start = 20.dp, end = if (g.versions.size > 1) 4.dp else 20.dp, top = 12.dp, bottom = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -264,12 +273,33 @@ fun DetailsScreen(mangaId: String, onBack: () -> Unit, onOpenChapter: (String, S
                                     color = if (isRead && !isCurrent) AppColors.TextFaint else AppColors.Text,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
-                                Text("${c.scanGroup} · ${relativeTime(c.readableAt)}", style = AppType.monoSmall, color = AppColors.TextFaint)
+                                Text(
+                                    versionLine(c) + if (g.versions.size > 1) " · ${g.versions.size} versões" else "",
+                                    style = AppType.monoSmall, color = AppColors.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
                             }
                             when {
                                 isCurrent -> Text("Lendo · pág. ${progress!!.page + 1}/${progress!!.totalPages}",
                                     style = AppType.monoSmall, color = MaterialTheme.colorScheme.primary)
                                 isRead -> Text("Lido", style = AppType.monoSmall, color = AppColors.TextFaint)
+                            }
+                            if (g.versions.size > 1) Box {
+                                IconButton(onClick = { versionsMenu = true }) {
+                                    Icon(Icons.Outlined.ExpandMore, contentDescription = "Escolher a scan", tint = AppColors.TextMuted)
+                                }
+                                DropdownMenu(expanded = versionsMenu, onDismissRequest = { versionsMenu = false }) {
+                                    g.versions.forEach { v ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(v.scanGroup, fontWeight = if (v.id == c.id) FontWeight.Bold else FontWeight.Normal)
+                                                    Text(versionLine(v, withGroup = false), style = AppType.monoSmall, color = AppColors.TextFaint)
+                                                }
+                                            },
+                                            onClick = { versionsMenu = false; onOpenChapter(m.id, v.id) },
+                                        )
+                                    }
+                                }
                             }
                         }
                         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = AppColors.Border)
@@ -279,3 +309,36 @@ fun DetailsScreen(mangaId: String, onBack: () -> Unit, onOpenChapter: (String, S
         }
     }
 }
+
+
+/** Todas as versões (grupos/scans) de um mesmo número de capítulo. [main] é a que abre ao tocar. */
+data class ChapterVersions(val main: Chapter, val versions: List<Chapter>)
+
+/**
+ * Agrupa versões do mesmo número. A principal é a que você está lendo, senão a da
+ * mesma scan que você vem lendo, senão a mais recente. Oneshots (sem número) ficam separados.
+ */
+fun groupVersions(chapters: List<Chapter>, currentId: String?, currentScan: String?): List<ChapterVersions> {
+    val out = mutableListOf<ChapterVersions>()
+    val index = mutableMapOf<Float, Int>()
+    val buckets = mutableListOf<MutableList<Chapter>>()
+    chapters.forEach { c ->
+        val n = c.numberValue
+        if (n == null) buckets += mutableListOf(c)
+        else index[n]?.let { buckets[it] += c } ?: run { index[n] = buckets.size; buckets += mutableListOf(c) }
+    }
+    buckets.forEach { v ->
+        val main = v.firstOrNull { it.id == currentId }
+            ?: v.firstOrNull { currentScan != null && it.scanGroup == currentScan }
+            ?: v.first()
+        out += ChapterVersions(main, v)
+    }
+    return out
+}
+
+private fun versionLine(c: Chapter, withGroup: Boolean = true): String = listOfNotNull(
+    c.scanGroup.takeIf { withGroup },
+    relativeTime(c.readableAt),
+    "${c.pages} pág.",
+    "marcado como PT".takeIf { c.language != "pt-br" },
+).joinToString(" · ")

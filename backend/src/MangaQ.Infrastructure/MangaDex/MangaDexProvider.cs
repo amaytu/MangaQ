@@ -25,7 +25,7 @@ public sealed class MangaDexProvider(HttpClient http, MangaDexOptions options) :
     public string Name => "MangaDex";
 
     private const int FeedPageSize = 500;   // máximo aceito por /manga/{id}/feed
-    private const int MaxChapters = 5000;
+    private const int MaxChapters = 10_000; // limite offset+limit da MangaDex
 
     public async Task<PagedResult<MangaSummary>> SearchAsync(MangaQuery q, CancellationToken ct)
     {
@@ -68,6 +68,7 @@ public sealed class MangaDexProvider(HttpClient http, MangaDexOptions options) :
         {
             var url = new UrlBuilder($"manga/{Uri.EscapeDataString(mangaId)}/feed")
                 .Add("translatedLanguage[]", Lang.PtBr)
+                .Add("translatedLanguage[]", Lang.Pt)
                 .AddMany("contentRating[]", options.ContentRatings)
                 .Add("includes[]", "scanlation_group")
                 .Add("order[chapter]", "desc")
@@ -76,9 +77,9 @@ public sealed class MangaDexProvider(HttpClient http, MangaDexOptions options) :
             var page = await GetAsync<MdList<MdChapter>>(url.ToString(), "Obra", mangaId, ct);
             result.AddRange(page.Data.Where(MangaDexMapper.IsReadable).Select(c => MangaDexMapper.ToChapter(c, mangaId)));
             offset += page.Data.Count;
-            if (page.Data.Count == 0 || offset >= page.Total || offset >= MaxChapters) break;
+            if (page.Data.Count == 0 || offset >= page.Total || offset + FeedPageSize > MaxChapters) break;
         }
-        return result;
+        return MangaDexMapper.MergeLanguages(result);
     }
 
     public async Task<ChapterSummary> GetChapterAsync(string chapterId, CancellationToken ct)
@@ -86,8 +87,9 @@ public sealed class MangaDexProvider(HttpClient http, MangaDexOptions options) :
         var url = new UrlBuilder($"chapter/{Uri.EscapeDataString(chapterId)}")
             .Add("includes[]", "scanlation_group").Add("includes[]", "manga");
         var res = await GetAsync<MdEntity<MdChapter>>(url.ToString(), "Capítulo", chapterId, ct);
-        if (!string.Equals(res.Data.Attributes.TranslatedLanguage, Lang.PtBr, StringComparison.OrdinalIgnoreCase))
-            throw new ContentNotFoundException("Capítulo em PT-BR", chapterId); // regra do app: só PT-BR
+        var lang = res.Data.Attributes.TranslatedLanguage;
+        if (!string.Equals(lang, Lang.PtBr, StringComparison.OrdinalIgnoreCase) && !string.Equals(lang, Lang.Pt, StringComparison.OrdinalIgnoreCase))
+            throw new ContentNotFoundException("Capítulo em português", chapterId); // regra do app: só português
         var mangaRel = res.Data.Relationships?.FirstOrDefault(r => r.Type == "manga");
         if (MangaDexMapper.IsAdult(MdJson.String(mangaRel?.Attributes, "contentRating")))
             throw new ContentNotFoundException("Capítulo", chapterId);

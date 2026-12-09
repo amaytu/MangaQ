@@ -9,6 +9,8 @@ import br.com.mangaq.data.model.SortOrder
 import br.com.mangaq.data.model.ContentType
 import br.com.mangaq.data.model.Manga
 import br.com.mangaq.data.model.RecentChapter
+import br.com.mangaq.data.api.LANG_PT
+import br.com.mangaq.data.api.LANG_PT_BR
 import br.com.mangaq.data.model.isReadable
 import br.com.mangaq.data.model.toDomain
 import br.com.mangaq.data.model.toRecent
@@ -71,18 +73,26 @@ class MangaRepository(private val api: MangaDexApi) {
     }
 
     /** Todos os capítulos PT-BR da obra (pagina de 100 em 100). */
+    /**
+     * Todos os capítulos em português da obra, de todos os grupos.
+     * - Busca pt-br e pt ("pt" = scans brasileiras que não marcaram a região).
+     * - Um capítulo "pt" só entra se aquele número não tiver nenhuma versão pt-br.
+     * - Versões do mesmo número por grupos diferentes ficam todas na lista;
+     *   a tela da obra as agrupa numa linha só.
+     * - Ordem: número decrescente (numérica, não alfabética), mais recente primeiro.
+     */
     suspend fun chapters(mangaId: String): List<Chapter> = io {
-        val result = mutableListOf<Chapter>()
+        val all = mutableListOf<Chapter>()
         var offset = 0
         do {
-            val page = api.getMangaFeed(mangaId, offset = offset)
-            result += page.data.filter { it.isReadable() }.map { it.toDomain() }
-            offset += page.limit
-        } while (offset < page.total && offset < 2000)
-        result
+            val page = api.getMangaFeed(mangaId, languages = listOf(LANG_PT_BR, LANG_PT), limit = FEED_PAGE, offset = offset)
+            all += page.data.filter { it.isReadable() }.map { it.toDomain() }
+            offset += FEED_PAGE
+        } while (offset < page.total && offset + FEED_PAGE <= FEED_MAX)
+        mergeLanguages(all)
     }
 
-    /** Lançamentos da semana: obras com capítulo novo em PT-BR nos últimos 7 dias (um card por obra). */
+    /** Lançamentos da semana    /** Lançamentos da semana: obras com capítulo novo em PT-BR nos últimos 7 dias (um card por obra). */
     suspend fun weekReleases(type: ContentType): List<RecentChapter> = io {
         val since = java.time.Instant.now().minus(java.time.Duration.ofDays(7))
         val recent = api.getRecentChapters(originalLanguages = type.originalLanguages, limit = 100)
@@ -93,6 +103,24 @@ class MangaRepository(private val api: MangaDexApi) {
             .take(30)
         val mangas = byIds(recent.map { it.mangaId }).associateBy { it.id } // já sem conteúdo adulto
         recent.filter { it.mangaId in mangas }.map { it.copy(coverUrl = mangas[it.mangaId]?.coverUrl) }
+    }
+
+    companion object {
+        private const val FEED_PAGE = 500     // máximo aceito pelo /feed
+        private const val FEED_MAX = 10_000   // limite de offset+limit da MangaDex
+
+        /** Regras de idioma e ordem descritas em [chapters]. Separado para teste. */
+        fun mergeLanguages(all: List<Chapter>): List<Chapter> {
+            val br = all.filter { it.language == LANG_PT_BR }
+            val brNumbers = br.mapNotNull { it.numberValue }.toSet()
+            val pt = all.filter { it.language != LANG_PT_BR }.filter { c ->
+                val n = c.numberValue
+                if (n != null) n !in brNumbers else br.none { it.numberValue == null }
+            }
+            return (br + pt).distinctBy { it.id }.sortedWith(
+                compareByDescending<Chapter> { it.numberValue ?: -1f }.thenByDescending { it.readableAt ?: "" },
+            )
+        }
     }
 
     suspend fun chapter(id: String): Chapter = io { api.getChapter(id).data.toDomain() }
