@@ -72,7 +72,6 @@ class MangaRepository(private val api: MangaDexApi) {
         }
     }
 
-    /** Todos os capítulos PT-BR da obra (pagina de 100 em 100). */
     /**
      * Todos os capítulos em português da obra, de todos os grupos.
      * - Busca pt-br e pt ("pt" = scans brasileiras que não marcaram a região).
@@ -92,7 +91,7 @@ class MangaRepository(private val api: MangaDexApi) {
         mergeLanguages(all)
     }
 
-    /** Lançamentos da semana    /** Lançamentos da semana: obras com capítulo novo em PT-BR nos últimos 7 dias (um card por obra). */
+    /** Lançamentos da semana: obras com capítulo novo em PT-BR nos últimos 7 dias (um card por obra). */
     suspend fun weekReleases(type: ContentType): List<RecentChapter> = io {
         val since = java.time.Instant.now().minus(java.time.Duration.ofDays(7))
         val recent = api.getRecentChapters(originalLanguages = type.originalLanguages, limit = 100)
