@@ -58,7 +58,7 @@ private fun CrashScreen(report: String, onContinue: () -> Unit) {
     val context = LocalContext.current
     Surface(Modifier.fillMaxSize(), color = AppColors.Background) {
         Column(Modifier.safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("O MangaQ fechou inesperadamente", style = MaterialTheme.typography.titleLarge)
+            Text("O Tana fechou inesperadamente", style = MaterialTheme.typography.titleLarge)
             Text("Copie o erro abaixo e envie para o desenvolvedor.", color = AppColors.TextMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { clipboard.setText(AnnotatedString(report)) }) { Text("Copiar erro") }

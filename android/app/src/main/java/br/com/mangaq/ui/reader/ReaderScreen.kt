@@ -102,6 +102,7 @@ import br.com.mangaq.ui.components.ErrorBox
 import br.com.mangaq.ui.components.Loading
 import br.com.mangaq.ui.components.UiState
 import br.com.mangaq.ui.theme.AppColors
+import br.com.mangaq.ui.theme.AppType
 import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest
@@ -120,7 +121,7 @@ fun ReaderScreen(mangaId: String, chapterId: String, onBack: () -> Unit, onOpenC
     val vm: ReaderViewModel = viewModel(key = chapterId) { ReaderViewModel(context, container, mangaId, chapterId) }
     val settings by container.settings.settings.collectAsState(initial = ReaderSettings())
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(AppColors.ReaderBackground)) {
         when (val s = vm.state) {
             UiState.Loading -> Loading()
             is UiState.Error -> ErrorBox(s.message, vm::load)
@@ -306,7 +307,7 @@ private fun ReaderContent(
             )
         }
         AnimatedVisibility(visible = showEnd, enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(Color(0xE60F1115)), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().background(AppColors.Background.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) {
                 EndCard(data.chapter, data.nextChapter, { vm.goToChapter(it) })
             }
         }
@@ -330,7 +331,7 @@ private fun ReaderContent(
                     Text(data.manga.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         "${shownChapter.label} · ${shownChapter.scanGroup} · PT-BR",
-                        style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted,
+                        style = AppType.monoSmall, color = AppColors.TextMuted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -360,7 +361,7 @@ private fun ReaderContent(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("${currentPage + 1}", style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
+                    Text("${currentPage + 1}", style = AppType.mono, color = AppColors.TextMuted)
                     Slider(
                         value = currentPage.toFloat(),
                         onValueChange = { v ->
@@ -371,7 +372,7 @@ private fun ReaderContent(
                         steps = maxOf(0, shownPages - 2),
                         modifier = Modifier.weight(1f).graphicsLayer { scaleX = if (rtl) -1f else 1f },
                     )
-                    Text("$shownPages", style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
+                    Text("$shownPages", style = AppType.mono, color = AppColors.TextMuted)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
@@ -465,7 +466,7 @@ private fun ChapterDivider(chapter: Chapter) {
 @Composable
 private fun PageImage(url: String, region: Rect?, scale: Float, amount: () -> Float) {
     val context = LocalContext.current
-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(AppColors.ReaderBackground), contentAlignment = Alignment.Center) {
         var ratio by remember(url) { mutableStateOf<Float?>(null) }
         var image by remember(url) { mutableStateOf<ImageBitmap?>(null) }
         var failed by remember(url) { mutableStateOf(false) }

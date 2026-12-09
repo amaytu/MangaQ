@@ -31,11 +31,11 @@ jobs:
         working-directory: android
         run: gradle assembleDebug --stacktrace
       - name: Renomeia APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk "MangaQ-${RELEASE_REF#release/}.apk"
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "Tana-${RELEASE_REF#release/}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: MangaQ-*.apk
+          path: Tana-*.apk
 
   backend:
     runs-on: ubuntu-latest
@@ -57,11 +57,11 @@ jobs:
         working-directory: backend
         run: dotnet publish src/MangaQ.Api/MangaQ.Api.csproj -c Release --no-build -o ../publish
       - name: Zip
-        run: cd publish && zip -qr "../MangaQ-Backend-${RELEASE_REF#release/}.zip" .
+        run: cd publish && zip -qr "../Tana-Backend-${RELEASE_REF#release/}.zip" .
       - uses: actions/upload-artifact@v4
         with:
           name: backend
-          path: MangaQ-Backend-*.zip
+          path: Tana-Backend-*.zip
 
   release:
     needs: [android, backend]
@@ -81,6 +81,6 @@ jobs:
           [ -f "$NOTES" ] || NOTES=/dev/null
           gh release create "$TAG" dist/* \
             --target "$GITHUB_SHA" \
-            --title "MangaQ ${TAG}" \
+            --title "Tana ${TAG}" \
             --notes-file "$NOTES" \
             --prerelease

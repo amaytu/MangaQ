@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.MangaQ" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0F1115</item>
-        <item name="android:statusBarColor">#0F1115</item>
-        <item name="android:navigationBarColor">#14171C</item>
+        <item name="android:windowBackground">@color/tana_ink</item>
+        <item name="android:statusBarColor">@color/tana_ink</item>
+        <item name="android:navigationBarColor">@color/tana_charcoal</item>
+        <item name="android:colorAccent">@color/tana_blue</item>
     </style>
 </resources>

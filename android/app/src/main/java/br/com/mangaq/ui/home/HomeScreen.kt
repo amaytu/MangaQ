@@ -54,6 +54,7 @@ import br.com.mangaq.ui.components.ProgressLine
 import br.com.mangaq.ui.components.UiState
 import br.com.mangaq.ui.components.friendly
 import br.com.mangaq.ui.theme.AppColors
+import br.com.mangaq.ui.theme.AppType
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -144,7 +145,12 @@ fun HomeScreen(onOpenManga: (String) -> Unit, onOpenChapter: (String, String) ->
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("MangaQ", style = MaterialTheme.typography.headlineMedium)
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(br.com.mangaq.R.drawable.tana_logo),
+                contentDescription = null,
+                modifier = Modifier.width(34.dp),
+            )
+            Text("Tana", style = br.com.mangaq.ui.theme.AppType.brand)
             Chip("PT-BR")
         }
         val tabs = ContentType.VISIBLE
@@ -166,7 +172,7 @@ fun HomeScreen(onOpenManga: (String) -> Unit, onOpenChapter: (String, String) ->
                     // 1) Continuar lendo
                     item(span = { GridItemSpan(3) }) { SectionTitle("Continuar lendo") }
                     item(span = { GridItemSpan(3) }) {
-                        if (continueList.isEmpty()) EmptyLine("Os ${vm.type.label.lowercase()} que você começar a ler aparecem aqui.")
+                        if (continueList.isEmpty()) EmptyLine("Sua estante ainda está vazia. Que tal começar por um dos mais lidos aí embaixo?")
                         else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(continueList, key = { it.mangaId }) { h ->
                                 ContinueCard(h) { onOpenChapter(h.mangaId, h.chapterId) }
@@ -177,7 +183,7 @@ fun HomeScreen(onOpenManga: (String) -> Unit, onOpenChapter: (String, String) ->
                     // 2) Lançamentos da semana
                     item(span = { GridItemSpan(3) }) { SectionTitle("Lançamentos da semana") }
                     item(span = { GridItemSpan(3) }) {
-                        if (s.data.releases.isEmpty()) EmptyLine("Nenhum capítulo novo em PT-BR nos últimos 7 dias.")
+                        if (s.data.releases.isEmpty()) EmptyLine("Semana tranquila: nenhum capítulo novo em PT-BR nos últimos 7 dias.")
                         else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(s.data.releases, key = { it.mangaId }) { r ->
                                 ReleaseCard(r, onClick = { onOpenChapter(r.mangaId, r.chapter.id) }, onOpenWork = { onOpenManga(r.mangaId) })
@@ -211,7 +217,7 @@ private fun ContinueCard(h: HistoryEntry, onClick: () -> Unit) {
         CoverImage(h.coverUrl, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
         ProgressLine(h.fraction)
         Text(h.mangaTitle, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(h.chapterLabel, style = MaterialTheme.typography.labelSmall, color = AppColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(h.chapterLabel, style = AppType.monoSmall, color = AppColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -226,7 +232,7 @@ private fun ReleaseCard(r: RecentChapter, onClick: () -> Unit, onOpenWork: () ->
         )
         Text(
             "${r.chapter.number?.let { "Cap. $it" } ?: "Oneshot"} · ${relativeTime(r.chapter.readableAt)}",
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+            style = AppType.monoSmall, color = MaterialTheme.colorScheme.primary,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable(onClick = onClick),
         )
     }

@@ -1,6 +1,8 @@
-# MangaQ
+# Tana (棚)
 
-Leitor de mangás, manhwas e HQs com conteúdo **sempre em PT-BR** e títulos no original.
+Leitor de mangás e manhwas com conteúdo **sempre em PT-BR** e títulos no original — uma estante noturna com curadoria.
+
+Identidade: nanquim `#14171E`, carvão `#212733`, azul `#5B7BF6`, papel `#E9E4DE` · Plus Jakarta Sans, Inter e Space Mono.
 
 | Pasta | Conteúdo |
 |---|---|

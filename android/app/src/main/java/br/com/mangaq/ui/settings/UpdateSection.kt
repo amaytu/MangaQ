@@ -112,7 +112,7 @@ fun UpdateSection() {
             is UpdateUi.Ready -> {
                 Text(
                     if (updates.canInstall()) "Download concluído. Confirme a atualização na tela do Android."
-                    else "Libere \"Instalar apps desconhecidos\" para o MangaQ e toque em Instalar.",
+                    else "Libere \"Instalar apps desconhecidos\" para o Tana e toque em Instalar.",
                     style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted,
                 )
                 Button(onClick = { install(s.release, s.apk) }, modifier = Modifier.fillMaxWidth()) { Text("Instalar ${s.release.version}") }

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +65,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     Scaffold(
         containerColor = AppColors.Background,
         bottomBar = {
-            if (showBar) NavigationBar(containerColor = Color14) {
+            if (showBar) NavigationBar(containerColor = AppColors.Surface) {
                 tabs.forEach { tab ->
                     NavigationBarItem(
                         selected = route == tab.route,
@@ -77,6 +78,13 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
                         },
                         icon = { Icon(tab.icon, contentDescription = null) },
                         label = { Text(tab.label) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = AppColors.Accent,
+                            selectedTextColor = AppColors.Accent,
+                            indicatorColor = AppColors.Accent.copy(alpha = 0.16f),
+                            unselectedIconColor = AppColors.TextMuted,
+                            unselectedTextColor = AppColors.TextMuted,
+                        ),
                     )
                 }
             }
@@ -122,4 +130,3 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     }
 }
 
-private val Color14 = androidx.compose.ui.graphics.Color(0xFF14171C)

@@ -62,7 +62,7 @@ class UpdateManager(private val context: Context, private val http: OkHttpClient
     /** Baixa o APK reportando o progresso (0..1). */
     suspend fun download(release: AppRelease, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         dir.listFiles()?.forEach { it.delete() } // limpa downloads antigos
-        val out = File(dir, "MangaQ-${release.version}.apk")
+        val out = File(dir, "Tana-${release.version}.apk")
         val req = Request.Builder().url(release.apkUrl).build()
         http.newCall(req).execute().use { res ->
             if (!res.isSuccessful) throw UpdateException("Falha ao baixar a atualização (HTTP ${res.code}).")

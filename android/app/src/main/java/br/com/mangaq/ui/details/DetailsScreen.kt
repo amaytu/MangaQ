@@ -74,6 +74,7 @@ import br.com.mangaq.ui.components.UiState
 import br.com.mangaq.ui.components.friendly
 import br.com.mangaq.ui.home.relativeTime
 import br.com.mangaq.ui.theme.AppColors
+import br.com.mangaq.ui.theme.AppType
 import coil.compose.AsyncImage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -146,7 +147,7 @@ fun DetailsScreen(mangaId: String, onBack: () -> Unit, onOpenChapter: (String, S
                                 model = m.coverUrl, contentDescription = null, contentScale = ContentScale.Crop,
                                 modifier = Modifier.matchParentSize().blur(28.dp),
                             )
-                            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0xB30F1115), AppColors.Background))))
+                            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(AppColors.Background.copy(alpha = 0.7f), AppColors.Background))))
                             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar") }
@@ -183,7 +184,7 @@ fun DetailsScreen(mangaId: String, onBack: () -> Unit, onOpenChapter: (String, S
                                             listOfNotNull(m.type.label.dropLast(1), m.status, m.year?.toString()).joinToString(" · "),
                                             style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted,
                                         )
-                                        Text("${s.data.chapters.size} capítulos em PT-BR", style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
+                                        Text("${s.data.chapters.size} capítulos em PT-BR", style = AppType.mono, color = AppColors.TextMuted)
                                     }
                                 }
                                 Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -263,12 +264,12 @@ fun DetailsScreen(mangaId: String, onBack: () -> Unit, onOpenChapter: (String, S
                                     color = if (isRead && !isCurrent) AppColors.TextFaint else AppColors.Text,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
-                                Text("${c.scanGroup} · ${relativeTime(c.readableAt)}", style = MaterialTheme.typography.bodySmall, color = AppColors.TextFaint)
+                                Text("${c.scanGroup} · ${relativeTime(c.readableAt)}", style = AppType.monoSmall, color = AppColors.TextFaint)
                             }
                             when {
                                 isCurrent -> Text("Lendo · pág. ${progress!!.page + 1}/${progress!!.totalPages}",
-                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                isRead -> Text("Lido", style = MaterialTheme.typography.labelSmall, color = AppColors.TextFaint)
+                                    style = AppType.monoSmall, color = MaterialTheme.colorScheme.primary)
+                                isRead -> Text("Lido", style = AppType.monoSmall, color = AppColors.TextFaint)
                             }
                         }
                         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = AppColors.Border)

@@ -17,7 +17,7 @@ object CrashReporter {
             runCatching {
                 File(context.filesDir, FILE).writeText(
                     buildString {
-                        appendLine("MangaQ ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                        appendLine("Tana ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                         appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}")
                         appendLine("Thread: ${thread.name}")
                         appendLine()

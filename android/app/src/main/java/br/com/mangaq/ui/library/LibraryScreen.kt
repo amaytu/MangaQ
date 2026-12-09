@@ -50,6 +50,7 @@ import br.com.mangaq.ui.components.ProgressLine
 import br.com.mangaq.ui.components.UiState
 import br.com.mangaq.ui.components.friendly
 import br.com.mangaq.ui.theme.AppColors
+import br.com.mangaq.ui.theme.AppType
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,7 +78,7 @@ private fun HistoryTab(onOpenManga: (String) -> Unit, onOpenChapter: (String, St
     val scope = rememberCoroutineScope()
 
     val list = history ?: return Loading()
-    if (list.isEmpty()) return EmptyBox("Nada por aqui ainda.\nOs capítulos que você abrir aparecem nesta aba.")
+    if (list.isEmpty()) return EmptyBox("Sua estante ainda está vazia.\nO que você começar a ler aparece aqui.")
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(list, key = { it.mangaId }) { h ->
@@ -99,9 +100,9 @@ private fun HistoryRow(h: HistoryEntry, onClick: () -> Unit, onCover: () -> Unit
             Text(h.mangaTitle, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 "${h.chapterLabel} · pág. ${h.page + 1}/${h.totalPages}",
-                style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = AppType.monoSmall, color = AppColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text(ago(h.updatedAt), style = MaterialTheme.typography.labelSmall, color = AppColors.TextFaint)
+            Text(ago(h.updatedAt), style = AppType.monoSmall, color = AppColors.TextFaint)
             ProgressLine(h.fraction)
         }
         IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, "Remover do histórico", tint = AppColors.TextFaint) }

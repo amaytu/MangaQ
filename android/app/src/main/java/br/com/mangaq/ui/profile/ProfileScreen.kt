@@ -72,6 +72,7 @@ import br.com.mangaq.profile.ProfileRepository
 import br.com.mangaq.sync.SyncStatus
 import br.com.mangaq.ui.components.CoverImage
 import br.com.mangaq.ui.theme.AppColors
+import br.com.mangaq.ui.theme.AppType
 import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
@@ -197,7 +198,7 @@ private fun Avatar(profile: Profile, onClick: () -> Unit) {
 @Composable
 private fun Stat(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleLarge)
+        Text(value, style = AppType.monoLarge)
         Text(label, style = MaterialTheme.typography.labelSmall, color = AppColors.TextMuted)
     }
 }

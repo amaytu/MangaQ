@@ -114,7 +114,7 @@ fun FlipPager(
         modifier
             .fillMaxSize()
             .clipToBounds()
-            .background(Color.Black)
+            .background(br.com.mangaq.ui.theme.AppColors.ReaderBackground)
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
                     val f = pos.x / size.width

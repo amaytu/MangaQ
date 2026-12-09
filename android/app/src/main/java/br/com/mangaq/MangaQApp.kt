@@ -18,7 +18,7 @@ class AppContainer(private val app: Application) {
         .readTimeout(30, TimeUnit.SECONDS)
         // A MangaDex exige um User-Agent identificável.
         .addInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("User-Agent", "MangaQ-Android/0.2").build())
+            chain.proceed(chain.request().newBuilder().header("User-Agent", "Tana-Android/0.4").build())
         }
         .build()
 
