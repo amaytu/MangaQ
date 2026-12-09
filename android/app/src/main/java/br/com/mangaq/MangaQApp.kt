@@ -45,6 +45,7 @@ class MangaQApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReporter.install(this) // primeiro de tudo: registra qualquer crash
         container = AppContainer(this)
     }
 
