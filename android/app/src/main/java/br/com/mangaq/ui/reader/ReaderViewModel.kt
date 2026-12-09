@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,12 +14,12 @@ import androidx.lifecycle.viewModelScope
 import br.com.mangaq.AppContainer
 import br.com.mangaq.data.model.Chapter
 import br.com.mangaq.data.model.ContentType
-import br.com.mangaq.reader.TextRegionDetector
 import br.com.mangaq.data.model.Manga
 import br.com.mangaq.data.model.ReadingDirection
 import br.com.mangaq.data.model.defaultDirection
 import br.com.mangaq.data.prefs.HistoryEntry
 import br.com.mangaq.data.prefs.ReaderSettings
+import br.com.mangaq.reader.TextRegionDetector
 import br.com.mangaq.ui.components.UiState
 import br.com.mangaq.ui.components.friendly
 import coil.request.ImageRequest
@@ -43,6 +44,9 @@ data class ReaderData(
     val initialPage: Int,
 )
 
+/** Um capítulo dentro da rolagem contínua (modo vertical). */
+data class Segment(val chapter: Chapter, val pages: List<String>)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReaderViewModel(
     private val app: Context,
@@ -63,9 +67,27 @@ class ReaderViewModel(
     /** Pode ser trocado pelo usuário na barra superior. */
     var direction by mutableStateOf(ReadingDirection.LEFT_TO_RIGHT)
 
-    /** Regiões de texto já detectadas, por página (para a UI). */
+    /** Barras do leitor visíveis (fica no VM para não resetar ao trocar de capítulo). */
+    var showUi by mutableStateOf<Boolean?>(null)
+
+    /** Regiões de texto já detectadas, por página do capítulo atual (para a UI). */
     val textRegions = mutableStateMapOf<Int, List<Rect>>()
     private val jobs = mutableMapOf<Int, Deferred<List<Rect>>>()
+
+    // --- Capítulos: lista completa, pré-carga e rolagem contínua -------------------
+
+    private var allChapters: List<Chapter> = emptyList()
+    private var dataSaver = false
+
+    /** URLs de páginas já pedidas, por capítulo (pré-carga do próximo). */
+    private val pageCache = mutableMapOf<String, Deferred<List<String>>>()
+
+    /** Modo vertical: capítulos emendados numa rolagem só. */
+    val segments = mutableStateListOf<Segment>()
+    var loadingNextSegment by mutableStateOf(false)
+        private set
+    var noMoreSegments by mutableStateOf(false)
+        private set
 
     init { load() }
 
@@ -74,20 +96,25 @@ class ReaderViewModel(
         viewModelScope.launch {
             state = try { coroutineScope {
                 val prefs = settings.settings.first()
+                dataSaver = prefs.dataSaver
                 val manga = async { repo.manga(mangaId) }
                 val chapter = async { repo.chapter(chapterId) }
                 val all = async { repo.chapters(mangaId) }
-                val pages = async { repo.pageUrls(chapterId, prefs.dataSaver) }
+                val pages = async { repo.pageUrls(chapterId, dataSaver) }
                 val m = manga.await()
                 val c = chapter.await()
-                val (prev, next) = neighbours(c, all.await())
+                allChapters = all.await()
+                val (prev, next) = neighbours(c)
                 val saved = settings.progress(mangaId).first()
                 direction = if (m.type == ContentType.MANGA) prefs.mangaDirection else m.type.defaultDirection()
+                val p = pages.await()
+                segments.clear()
+                segments += Segment(c, p)
                 UiState.Ready(
                     ReaderData(
-                        manga = m, chapter = c, pages = pages.await(),
+                        manga = m, chapter = c, pages = p,
                         prevChapter = prev, nextChapter = next,
-                        initialPage = if (saved?.chapterId == c.id) saved.page else 0,
+                        initialPage = if (saved?.chapterId == c.id) saved.page.coerceIn(0, p.lastIndex.coerceAtLeast(0)) else 0,
                     ),
                 )
             } } catch (e: Exception) { UiState.Error(e.friendly()) }
@@ -95,27 +122,97 @@ class ReaderViewModel(
     }
 
     /** Anterior/próximo por número; prefere a mesma scan quando há mais de uma versão. */
-    private fun neighbours(current: Chapter, all: List<Chapter>): Pair<Chapter?, Chapter?> {
+    fun neighbours(current: Chapter): Pair<Chapter?, Chapter?> {
         val n = current.number?.toFloatOrNull() ?: return null to null
         fun pick(list: List<Chapter>) = list.firstOrNull { it.scanGroup == current.scanGroup } ?: list.firstOrNull()
-        val byNumber = all.filter { it.number?.toFloatOrNull() != null }.groupBy { it.number!!.toFloat() }
+        val byNumber = allChapters.filter { it.number?.toFloatOrNull() != null }.groupBy { it.number!!.toFloat() }
         val prevNum = byNumber.keys.filter { it < n }.maxOrNull()
         val nextNum = byNumber.keys.filter { it > n }.minOrNull()
         return prevNum?.let { pick(byNumber.getValue(it)) } to nextNum?.let { pick(byNumber.getValue(it)) }
     }
 
-    fun onPageShown(page: Int) {
+    private fun pagesAsync(chapter: Chapter): Deferred<List<String>> =
+        pageCache.getOrPut(chapter.id) {
+            viewModelScope.async(start = CoroutineStart.DEFAULT) { repo.pageUrls(chapter.id, dataSaver) }
+        }.let { d ->
+            // se a tentativa anterior falhou, tenta de novo
+            if (d.isCompleted && d.getCompletionExceptionOrNull() != null) {
+                pageCache.remove(chapter.id)
+                pagesAsync(chapter)
+            } else d
+        }
+
+    /** Pré-carrega o próximo capítulo: URLs + primeiras imagens no cache do Coil. */
+    fun preloadNext() {
+        val next = (state as? UiState.Ready)?.data?.nextChapter ?: return
+        if (pageCache.containsKey(next.id)) return
+        val job = pagesAsync(next)
+        viewModelScope.launch {
+            val urls = runCatching { job.await() }.getOrNull() ?: return@launch
+            urls.take(3).forEach { container.imageLoader.enqueue(ImageRequest.Builder(app).data(it).allowHardware(false).size(Size.ORIGINAL).build()) }
+        }
+    }
+
+    /**
+     * Troca de capítulo no mesmo leitor (sem voltar para a tela da obra).
+     * Usa as páginas pré-carregadas quando existem — troca instantânea.
+     */
+    fun goToChapter(chapter: Chapter, atEnd: Boolean = false) {
+        val data = (state as? UiState.Ready)?.data ?: return
+        viewModelScope.launch {
+            try {
+                val pages = pagesAsync(chapter).await()
+                val (prev, next) = neighbours(chapter)
+                textRegions.clear()
+                jobs.values.forEach { it.cancel() }
+                jobs.clear()
+                segments.clear()
+                segments += Segment(chapter, pages)
+                noMoreSegments = false
+                state = UiState.Ready(
+                    data.copy(
+                        chapter = chapter, pages = pages, prevChapter = prev, nextChapter = next,
+                        initialPage = if (atEnd) pages.lastIndex.coerceAtLeast(0) else 0,
+                    ),
+                )
+            } catch (e: Exception) {
+                state = UiState.Error(e.friendly())
+            }
+        }
+    }
+
+    /** Modo vertical: emenda o próximo capítulo no fim da rolagem. */
+    fun appendNextSegment() {
+        if (loadingNextSegment || noMoreSegments) return
+        val last = segments.lastOrNull()?.chapter ?: return
+        val next = neighbours(last).second
+        if (next == null) { noMoreSegments = true; return }
+        loadingNextSegment = true
+        viewModelScope.launch {
+            try {
+                val pages = pagesAsync(next).await()
+                if (segments.none { it.chapter.id == next.id }) segments += Segment(next, pages)
+            } catch (_: Exception) {
+                // tenta de novo no próximo scroll
+            } finally {
+                loadingNextSegment = false
+            }
+        }
+    }
+
+    /** Salva o progresso (qualquer capítulo, inclusive os emendados no modo vertical). */
+    fun onPageShown(chapter: Chapter, page: Int, totalPages: Int) {
         val data = (state as? UiState.Ready)?.data ?: return
         viewModelScope.launch {
             settings.saveHistory(
                 HistoryEntry(
                     mangaId = mangaId, mangaTitle = data.manga.title, coverUrl = data.manga.coverUrl,
-                    chapterId = data.chapter.id, chapterLabel = data.chapter.label,
-                    page = page, totalPages = data.pages.size, updatedAt = System.currentTimeMillis(),
+                    chapterId = chapter.id, chapterLabel = chapter.label,
+                    page = page, totalPages = totalPages, updatedAt = System.currentTimeMillis(),
                     type = data.manga.type.name,
                 ),
             )
-            if (page >= data.pages.lastIndex) settings.setRead(listOf(data.chapter.id), true)
+            if (page >= totalPages - 1) settings.setRead(listOf(chapter.id), true)
         }
     }
 
@@ -124,7 +221,7 @@ class ReaderViewModel(
     /** Só no modo paginado: no vertical, deslizar para cima/baixo é a rolagem. */
     fun textEnlargeAvailable(s: ReaderSettings) = s.textEnlarge && direction != ReadingDirection.VERTICAL
 
-    /** Agenda o OCR da página (usa o cache de imagens do Coil). */
+    /** Agenda o OCR da página do capítulo atual (usa o cache de imagens do Coil). */
     fun prepareText(page: Int) {
         val pages = (state as? UiState.Ready)?.data?.pages ?: return
         if (page !in pages.indices || jobs.containsKey(page)) return

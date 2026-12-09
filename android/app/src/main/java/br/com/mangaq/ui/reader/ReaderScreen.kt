@@ -71,6 +71,9 @@ import androidx.compose.ui.unit.IntSize
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
+import br.com.mangaq.data.model.Chapter
 import br.com.mangaq.reader.TextRegionDetector
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
@@ -121,7 +124,8 @@ fun ReaderScreen(mangaId: String, chapterId: String, onBack: () -> Unit, onOpenC
         when (val s = vm.state) {
             UiState.Loading -> Loading()
             is UiState.Error -> ErrorBox(s.message, vm::load)
-            is UiState.Ready -> ReaderContent(vm, s.data, settings, container.settings, onBack, onOpenChapter)
+            // key: cada capítulo começa com estado limpo (página, balões), mas a troca é instantânea
+            is UiState.Ready -> key(s.data.chapter.id) { ReaderContent(vm, s.data, settings, container.settings, onBack) }
         }
     }
 }
@@ -134,12 +138,11 @@ private fun ReaderContent(
     settings: ReaderSettings,
     settingsRepo: SettingsRepository,
     onBack: () -> Unit,
-    onOpenChapter: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val view = LocalView.current
-    var showUi by remember { mutableStateOf(settings.showReaderControls) }
+    val showUi = vm.showUi ?: settings.showReaderControls
     var showSheet by remember { mutableStateOf(false) }
     var showEnd by remember { mutableStateOf(false) }
 
@@ -163,7 +166,28 @@ private fun ReaderContent(
         vm.textRegions[flip.page]?.let { TextRegionDetector.readingOrder(it, rtl) }
     }
 
-    val currentPage = if (vertical) list.firstVisibleItemIndex else flip.page
+    // Modo vertical: capítulos emendados. Itens = [páginas do 1º] + ([divisória] + páginas) dos seguintes.
+    val segments = vm.segments
+    fun locate(item: Int): Pair<Int, Int> { // (segmento, página no segmento; -1 = divisória)
+        var i = item
+        segments.forEachIndexed { si, seg ->
+            if (si > 0) { if (i == 0) return si to -1; i-- }
+            if (i < seg.pages.size) return si to i
+            i -= seg.pages.size
+        }
+        return (segments.lastIndex).coerceAtLeast(0) to (segments.lastOrNull()?.pages?.lastIndex ?: 0)
+    }
+    fun itemOf(segment: Int, page: Int): Int =
+        segments.take(segment).sumOf { it.pages.size } + segment + page
+    val visible by remember { derivedStateOf { locate(list.firstVisibleItemIndex) } }
+    val nearEnd by remember {
+        derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 6 }
+    }
+    val shownSegment = segments.getOrNull(visible.first)
+    val shownChapter = if (vertical) shownSegment?.chapter ?: data.chapter else data.chapter
+    val shownPages = if (vertical) shownSegment?.pages?.size ?: data.pages.size else data.pages.size
+
+    val currentPage = if (vertical) visible.second.coerceAtLeast(0) else flip.page
 
     // --- Efeitos -----------------------------------------------------------
 
@@ -180,16 +204,28 @@ private fun ReaderContent(
         }
     }
 
-    // Nova página: progresso salvo, próximas páginas pré-carregadas (e com OCR, se o modo estiver ligado).
-    LaunchedEffect(currentPage) {
+    // Paginado — nova página: progresso salvo, próximas pré-carregadas, OCR e, perto do fim, o próximo capítulo.
+    LaunchedEffect(currentPage, vertical) {
+        if (vertical) return@LaunchedEffect
         selected = -1
         showing = false
         showEnd = false
-        vm.onPageShown(currentPage)
+        vm.onPageShown(data.chapter, currentPage, data.pages.size)
         for (i in currentPage + 1..minOf(currentPage + 2, data.pages.lastIndex)) {
             context.imageLoader.enqueue(pageRequest(context, data.pages[i]))
         }
         if (enlargeAvailable) for (i in currentPage..minOf(currentPage + 2, data.pages.lastIndex)) vm.prepareText(i)
+        if (currentPage >= data.pages.size - 4) vm.preloadNext()
+    }
+
+    // Vertical — progresso do capítulo visível e emenda do próximo perto do fim.
+    LaunchedEffect(visible, vertical) {
+        if (!vertical || visible.second < 0) return@LaunchedEffect
+        val seg = segments.getOrNull(visible.first) ?: return@LaunchedEffect
+        vm.onPageShown(seg.chapter, visible.second, seg.pages.size)
+    }
+    LaunchedEffect(nearEnd, vertical, segments.size) {
+        if (vertical && nearEnd) vm.appendNextSegment()
     }
 
     LaunchedEffect(vertical) {
@@ -202,8 +238,12 @@ private fun ReaderContent(
 
     fun forward() = scope.launch {
         if (flip.isTurning) return@launch
-        if (showEnd) { data.nextChapter?.let { onOpenChapter(it.id) }; return@launch }
-        if (flip.canNext) flip.next(flipMs) else showEnd = true
+        if (showEnd) return@launch
+        when {
+            flip.canNext -> flip.next(flipMs)
+            data.nextChapter != null -> vm.goToChapter(data.nextChapter) // já pré-carregado: troca na hora
+            else -> showEnd = true                                     // em dia: não há próximo
+        }
     }
 
     fun backward() = scope.launch {
@@ -211,16 +251,24 @@ private fun ReaderContent(
         if (showEnd) { showEnd = false; return@launch }
         when {
             flip.canPrev -> flip.prev(flipMs)
-            data.prevChapter != null -> onOpenChapter(data.prevChapter.id)
+            data.prevChapter != null -> vm.goToChapter(data.prevChapter, atEnd = true)
         }
     }
 
     // --- Conteúdo -----------------------------------------------------------
 
     if (vertical) {
-        LazyColumn(state = list, modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { showUi = !showUi } }) {
-            itemsIndexed(data.pages, key = { _, url -> url }) { _, url -> StripPage(url) }
-            item { EndCard(data, onOpenChapter, Modifier.padding(vertical = 48.dp)) }
+        LazyColumn(state = list, modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { vm.showUi = !(vm.showUi ?: settings.showReaderControls) } }) {
+            segments.forEachIndexed { si, seg ->
+                if (si > 0) item(key = "div-${seg.chapter.id}") { ChapterDivider(seg.chapter) }
+                itemsIndexed(seg.pages, key = { i, _ -> "${seg.chapter.id}-$i" }) { _, url -> StripPage(url) }
+            }
+            item(key = "end") {
+                when {
+                    vm.noMoreSegments -> EndCard(segments.lastOrNull()?.chapter ?: data.chapter, null, {}, Modifier.padding(vertical = 48.dp))
+                    else -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+            }
         }
     } else Box(Modifier.fillMaxSize()) {
         FlipPager(
@@ -229,6 +277,7 @@ private fun ReaderContent(
             flipEnabled = settings.pageFlip,
             rightToLeft = rtl,
             dragEnabled = !showEnd,
+            onEdgeDrag = { fwd -> if (fwd) forward() else backward() },
             onVerticalSwipe = if (enlargeAvailable) ({ up ->
                 if (!up) showing = false
                 else scope.launch {
@@ -243,7 +292,7 @@ private fun ReaderContent(
             }) else null,
             onTap = { zone ->
                 when (zone) {
-                    TapZone.CENTER -> showUi = !showUi
+                    TapZone.CENTER -> vm.showUi = !showUi
                     TapZone.RIGHT -> if (rtl) backward() else forward()
                     TapZone.LEFT -> if (rtl) forward() else backward()
                 }
@@ -258,7 +307,7 @@ private fun ReaderContent(
         }
         AnimatedVisibility(visible = showEnd, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Color(0xE60F1115)), contentAlignment = Alignment.Center) {
-                EndCard(data, onOpenChapter)
+                EndCard(data.chapter, data.nextChapter, { vm.goToChapter(it) })
             }
         }
     }
@@ -280,7 +329,7 @@ private fun ReaderContent(
                 Column(Modifier.weight(1f)) {
                     Text(data.manga.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${data.chapter.label} · ${data.chapter.scanGroup} · PT-BR",
+                        "${shownChapter.label} · ${shownChapter.scanGroup} · PT-BR",
                         style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
@@ -316,22 +365,22 @@ private fun ReaderContent(
                         value = currentPage.toFloat(),
                         onValueChange = { v ->
                             val i = v.roundToInt()
-                            scope.launch { if (vertical) list.scrollToItem(i) else flip.jumpTo(i) }
+                            scope.launch { if (vertical) list.scrollToItem(itemOf(visible.first, i)) else flip.jumpTo(i) }
                         },
-                        valueRange = 0f..maxOf(1, data.pages.lastIndex).toFloat(),
-                        steps = maxOf(0, data.pages.size - 2),
+                        valueRange = 0f..maxOf(1, shownPages - 1).toFloat(),
+                        steps = maxOf(0, shownPages - 2),
                         modifier = Modifier.weight(1f).graphicsLayer { scaleX = if (rtl) -1f else 1f },
                     )
-                    Text("${data.pages.size}", style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
+                    Text("$shownPages", style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
-                        onClick = { data.prevChapter?.let { onOpenChapter(it.id) } },
+                        onClick = { data.prevChapter?.let { vm.goToChapter(it) } },
                         enabled = data.prevChapter != null,
                         modifier = Modifier.weight(1f).height(44.dp),
                     ) { Text("Cap. anterior") }
                     OutlinedButton(
-                        onClick = { data.nextChapter?.let { onOpenChapter(it.id) } },
+                        onClick = { data.nextChapter?.let { vm.goToChapter(it) } },
                         enabled = data.nextChapter != null,
                         modifier = Modifier.weight(1f).height(44.dp),
                     ) { Text("Próximo cap.") }
@@ -371,9 +420,9 @@ private fun SheetToggle(title: String, checked: Boolean, onChange: (Boolean) -> 
     colors = ListItemDefaults.colors(containerColor = AppColors.Surface),
 )
 
-/** Cartão de fim de capítulo. */
+/** Cartão de fim de capítulo (só aparece quando não há próximo, ou como atalho). */
 @Composable
-private fun EndCard(data: ReaderData, onOpenChapter: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun EndCard(chapter: Chapter, next: Chapter?, onNext: (Chapter) -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxWidth()
@@ -385,14 +434,26 @@ private fun EndCard(data: ReaderData, onOpenChapter: (String) -> Unit, modifier:
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Fim do ${data.chapter.label}", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        val next = data.nextChapter
+        Text("Fim do ${chapter.label}", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         if (next != null) {
             Text("Próximo: ${next.label}\n${next.scanGroup}", color = AppColors.TextMuted, textAlign = TextAlign.Center)
-            Button(onClick = { onOpenChapter(next.id) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Ler próximo capítulo") }
+            Button(onClick = { onNext(next) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Ler próximo capítulo") }
         } else {
             Text("Você está em dia! Não há mais capítulos em PT-BR por enquanto.", color = AppColors.TextMuted, textAlign = TextAlign.Center)
         }
+    }
+}
+
+/** Divisória entre capítulos na rolagem contínua (manhwa). */
+@Composable
+private fun ChapterDivider(chapter: Chapter) {
+    Column(
+        Modifier.fillMaxWidth().background(AppColors.Background).padding(vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(chapter.label, style = MaterialTheme.typography.titleMedium)
+        Text(chapter.scanGroup, style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
     }
 }
 

@@ -100,11 +100,14 @@ fun FlipPager(
     modifier: Modifier = Modifier,
     /** Deslize vertical: true = para cima, false = para baixo. null desativa. */
     onVerticalSwipe: ((up: Boolean) -> Unit)? = null,
+    /** Arrasto além da última (forward = true) ou da primeira página (false): troca de capítulo. */
+    onEdgeDrag: ((forward: Boolean) -> Unit)? = null,
     pageContent: @Composable (index: Int, role: PageRole) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val tap by rememberUpdatedState(onTap)
     val swipe by rememberUpdatedState(onVerticalSwipe)
+    val edge by rememberUpdatedState(onEdgeDrag)
     val forwardSign = if (rightToLeft) 1f else -1f // arrastar p/ esquerda avança em HQ; p/ direita em mangá
 
     Box(
@@ -137,15 +140,21 @@ fun FlipPager(
             }
             .pointerInput(dragEnabled, rightToLeft, pageCount) {
                 if (!dragEnabled) return@pointerInput
+                var total = 0f // arrasto acumulado no sentido de leitura (fração da largura)
                 detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
                     onHorizontalDrag = { change, dx ->
                         change.consume()
+                        total += forwardSign * dx / size.width
                         var p = state.progress + forwardSign * dx / size.width
                         if (!state.canNext) p = p.coerceAtMost(0f)
                         if (!state.canPrev) p = p.coerceAtLeast(0f)
                         state.progress = p.coerceIn(-1f, 1f)
                     },
                     onDragEnd = {
+                        // Na última/primeira página: o arrasto troca de capítulo
+                        if (!state.canNext && total > MIN_DRAG) edge?.invoke(true)
+                        if (!state.canPrev && total < -MIN_DRAG) edge?.invoke(false)
                         val p = state.progress
                         val target = when {
                             // Qualquer arrasto lateral (além do "touch slop") já vira a página.
