@@ -4,9 +4,6 @@ import android.app.Application
 import br.com.mangaq.data.MangaRepository
 import br.com.mangaq.data.api.MangaDexApi
 import br.com.mangaq.data.prefs.SettingsRepository
-import br.com.mangaq.reader.BalloonDetector
-import br.com.mangaq.reader.HeuristicBalloonDetector
-import br.com.mangaq.reader.YoloBalloonDetector
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
@@ -34,9 +31,6 @@ class AppContainer(private val app: Application) {
         .memoryCache { MemoryCache.Builder(app).maxSizePercent(0.25).build() }
         .diskCache { DiskCache.Builder().directory(app.cacheDir.resolve("pages")).maxSizeBytes(512L * 1024 * 1024).build() }
         .build()
-
-    /** IA quando o modelo existe em assets; senão, heurística. Carregado sob demanda. */
-    val balloonDetector: BalloonDetector by lazy { YoloBalloonDetector.create(app) ?: HeuristicBalloonDetector }
 }
 
 class MangaQApp : Application(), ImageLoaderFactory {

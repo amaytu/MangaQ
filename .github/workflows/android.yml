@@ -21,7 +21,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
-      # O modelo de IA (~50 MB) não fica no repositório; o app cai para a heurística sem ele.
       - run: gradle assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:

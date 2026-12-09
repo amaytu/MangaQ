@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -96,10 +98,13 @@ fun FlipPager(
     dragEnabled: Boolean,
     onTap: (TapZone) -> Unit,
     modifier: Modifier = Modifier,
+    /** Deslize vertical: true = para cima, false = para baixo. null desativa. */
+    onVerticalSwipe: ((up: Boolean) -> Unit)? = null,
     pageContent: @Composable (index: Int, role: PageRole) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val tap by rememberUpdatedState(onTap)
+    val swipe by rememberUpdatedState(onVerticalSwipe)
     val forwardSign = if (rightToLeft) 1f else -1f // arrastar p/ esquerda avança em HQ; p/ direita em mangá
 
     Box(
@@ -112,6 +117,23 @@ fun FlipPager(
                     val f = pos.x / size.width
                     tap(if (f < 0.3f) TapZone.LEFT else if (f > 0.7f) TapZone.RIGHT else TapZone.CENTER)
                 }
+            }
+            .pointerInput(Unit) {
+                var dy = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dy = 0f },
+                    onVerticalDrag = { change, amount ->
+                        if (swipe != null) change.consume()
+                        dy += amount
+                    },
+                    onDragEnd = {
+                        val threshold = 48.dp.toPx()
+                        when {
+                            dy < -threshold -> swipe?.invoke(true)
+                            dy > threshold -> swipe?.invoke(false)
+                        }
+                    },
+                )
             }
             .pointerInput(dragEnabled, rightToLeft, pageCount) {
                 if (!dragEnabled) return@pointerInput

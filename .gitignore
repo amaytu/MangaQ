@@ -9,8 +9,6 @@ captures/
 .cxx/
 *.apk
 *.aab
-# Modelo gerado localmente (~50 MB) — ver android/tools/export_balloon_model.py
-android/app/src/main/assets/*.tflite
 
 # .NET / Node
 bin/

@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.mangaq"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.2.0"
+        versionCode = 6
+        versionName = "0.2.1"
     }
 
     buildTypes {
@@ -32,8 +32,6 @@ android {
         compose = true
         buildConfig = true
     }
-    // O modelo .tflite precisa ficar sem compressão para ser mapeado em memória.
-    androidResources { noCompress += "tflite" }
 }
 
 dependencies {
@@ -61,10 +59,9 @@ dependencies {
     // Imagens
     implementation("io.coil-kt:coil-compose:2.7.0")
 
-    // IA on-device (detecção de balões, YOLOv8 exportado para TFLite)
-    implementation("org.tensorflow:tensorflow-lite:2.16.1")
-    implementation("org.tensorflow:tensorflow-lite-gpu:2.16.1")
-    implementation("org.tensorflow:tensorflow-lite-gpu-api:2.16.1")
+    // Ampliar textos: reconhecimento de texto on-device (modelo latino embutido, funciona offline)
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

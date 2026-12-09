@@ -1,4 +1,0 @@
-Coloque aqui o arquivo balloon_detector.tflite gerado por tools/export_balloon_model.py.
-
-Sem ele o app continua funcionando e usa o detector heurístico (menos preciso).
-Em Ajustes > Leitor aparece qual detector está ativo.

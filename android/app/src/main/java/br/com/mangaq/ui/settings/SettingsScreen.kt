@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import br.com.mangaq.appContainer
 import br.com.mangaq.data.model.ReadingDirection
 import br.com.mangaq.data.prefs.ReaderSettings
-import br.com.mangaq.reader.HeuristicBalloonDetector
 import br.com.mangaq.ui.theme.AppColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -48,13 +47,11 @@ fun SettingsScreen() {
     val s by repo.settings.collectAsState(initial = ReaderSettings())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    var detectorName by remember { mutableStateOf("Verificando…") }
     var cacheMb by remember { mutableStateOf<Long?>(null) }
     var confirmHistory by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        detectorName = withContext(Dispatchers.Default) { container.balloonDetector.name }
         cacheMb = withContext(Dispatchers.IO) { (container.imageLoader.diskCache?.size ?: 0L) / (1024 * 1024) }
     }
 
@@ -66,16 +63,23 @@ fun SettingsScreen() {
             scope.launch { repo.setPageFlip(it) }
         }
         Toggle(
-            "Zoom nos balões (mangás)",
-            "Tocar na lateral amplia o próximo balão de fala, em ordem de leitura. Depois do último, vira a página. Manhwas usam rolagem vertical.",
-            s.balloonZoom,
-        ) { scope.launch { repo.setBalloonZoom(it) } }
-        Info(
-            "Detector de balões",
-            if (detectorName == HeuristicBalloonDetector.name)
-                "$detectorName — gere o modelo de IA com tools/export_balloon_model.py para máxima precisão."
-            else detectorName,
-        )
+            "Aumentar textos",
+            "Deslize para cima na página: balões e textos aumentam no lugar. Deslize para baixo para voltar. Só no modo paginado (no vertical, deslizar rola a página).",
+            s.textEnlarge,
+        ) { scope.launch { repo.setTextEnlarge(it) } }
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Tamanho do aumento", color = if (s.textEnlarge) AppColors.Text else AppColors.TextFaint)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1.5f to "1,5×", 1.8f to "1,8×", 2.2f to "2,2×").forEach { (v, label) ->
+                    FilterChip(
+                        selected = kotlin.math.abs(s.textScale - v) < 0.01f,
+                        enabled = s.textEnlarge,
+                        onClick = { scope.launch { repo.setTextScale(v) } },
+                        label = { Text(label) },
+                    )
+                }
+            }
+        }
         Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Sentido de leitura dos mangás")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -120,7 +124,7 @@ fun SettingsScreen() {
         Action("Dados fornecidos pela MangaDex", "mangadex.org — as traduções são feitas por grupos de scan.") {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mangadex.org")))
         }
-        Info("Modelo de balões", "ogkalu/comic-speech-bubble-detector-yolov8m · Apache-2.0")
+        Info("Reconhecimento de texto", "Google ML Kit Text Recognition (no aparelho, offline)")
         Info("Versão", "MangaQ 0.2.0")
     }
 

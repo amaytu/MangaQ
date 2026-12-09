@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -19,10 +20,10 @@ private val Context.dataStore by preferencesDataStore(name = "mangaq")
 data class ReaderSettings(
     /** Animação de folhear ao trocar de página (senão, deslize simples). */
     val pageFlip: Boolean = true,
-    /** HQs: toque na lateral amplia os balões de fala, um por vez. */
-    val balloonZoom: Boolean = true,
-    /** Também usa o zoom nos balões em mangás (paginados). */
-    val balloonZoomManga: Boolean = false,
+    /** Deslizar para cima aumenta os textos da página no lugar; para baixo, volta ao normal. */
+    val textEnlarge: Boolean = true,
+    /** Quanto os textos crescem (1.5 = 50% maior). */
+    val textScale: Float = 1.8f,
     /** Usa as imagens comprimidas da MangaDex. */
     val dataSaver: Boolean = false,
     /** Mantém a tela ligada durante a leitura. */
@@ -57,8 +58,8 @@ class SettingsRepository(private val context: Context) {
 
     private object Keys {
         val pageFlip = booleanPreferencesKey("page_flip")
-        val balloonZoom = booleanPreferencesKey("balloon_zoom")
-        val balloonZoomManga = booleanPreferencesKey("balloon_zoom_manga")
+        val textEnlarge = booleanPreferencesKey("text_enlarge")
+        val textScale = floatPreferencesKey("text_scale")
         val dataSaver = booleanPreferencesKey("data_saver")
         val keepScreenOn = booleanPreferencesKey("keep_screen_on")
         val showReaderControls = booleanPreferencesKey("show_reader_controls")
@@ -73,8 +74,8 @@ class SettingsRepository(private val context: Context) {
     val settings: Flow<ReaderSettings> = context.dataStore.data.map { p ->
         ReaderSettings(
             pageFlip = p[Keys.pageFlip] ?: true,
-            balloonZoom = p[Keys.balloonZoom] ?: true,
-            balloonZoomManga = p[Keys.balloonZoomManga] ?: false,
+            textEnlarge = p[Keys.textEnlarge] ?: true,
+            textScale = p[Keys.textScale] ?: 1.8f,
             dataSaver = p[Keys.dataSaver] ?: false,
             keepScreenOn = p[Keys.keepScreenOn] ?: true,
             showReaderControls = p[Keys.showReaderControls] ?: false,
@@ -84,8 +85,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setPageFlip(v: Boolean) = set(Keys.pageFlip, v)
-    suspend fun setBalloonZoom(v: Boolean) = set(Keys.balloonZoom, v)
-    suspend fun setBalloonZoomManga(v: Boolean) = set(Keys.balloonZoomManga, v)
+    suspend fun setTextEnlarge(v: Boolean) = set(Keys.textEnlarge, v)
+    suspend fun setTextScale(v: Float) = set(Keys.textScale, v)
     suspend fun setDataSaver(v: Boolean) = set(Keys.dataSaver, v)
     suspend fun setKeepScreenOn(v: Boolean) = set(Keys.keepScreenOn, v)
     suspend fun setShowReaderControls(v: Boolean) = set(Keys.showReaderControls, v)

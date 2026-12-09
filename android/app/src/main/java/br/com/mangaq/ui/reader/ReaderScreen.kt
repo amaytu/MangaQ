@@ -2,9 +2,6 @@ package br.com.mangaq.ui.reader
 
 import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,7 +12,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -52,7 +48,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +56,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import android.graphics.drawable.BitmapDrawable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -95,14 +104,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private val FULL = Rect(0f, 0f, 1f, 1f)
-
-/** Margem em volta do balão para não cortar o contorno nem o rabicho. */
-private fun Rect.padded(): Rect {
-    val px = width * 0.18f + 0.02f
-    val py = height * 0.18f + 0.02f
-    return Rect((left - px).coerceAtLeast(0f), (top - py).coerceAtLeast(0f), (right + px).coerceAtMost(1f), (bottom + py).coerceAtMost(1f))
-}
+/** Mesma requisição usada para exibir e pré-carregar: resolução original (o trecho ampliado fica nítido). */
+private fun pageRequest(context: android.content.Context, url: String) =
+    ImageRequest.Builder(context).data(url).allowHardware(false).size(coil.size.Size.ORIGINAL).build()
 
 @Composable
 fun ReaderScreen(mangaId: String, chapterId: String, onBack: () -> Unit, onOpenChapter: (String) -> Unit) {
@@ -139,12 +143,14 @@ private fun ReaderContent(
 
     val vertical = vm.direction == ReadingDirection.VERTICAL
     val rtl = vm.direction == ReadingDirection.RIGHT_TO_LEFT
-    val guided = vm.guidedAvailable(data.manga.type, settings) && !vertical
+    val enlargeAvailable = vm.textEnlargeAvailable(settings)
 
     val flip = rememberFlipState(data.initialPage) { data.pages.size }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = data.initialPage)
-    var balloonIndex by remember { mutableIntStateOf(-1) }
-    val focus = remember { Animatable(FULL, Rect.VectorConverter) }
+
+    // Modo "textos ampliados": liga deslizando para cima, desliga para baixo; vale para as próximas páginas.
+    var enlarged by remember { mutableStateOf(false) }
+    val enlargeAmount by animateFloatAsState(if (enlarged && enlargeAvailable) 1f else 0f, tween(260), label = "enlarge")
 
     val currentPage = if (vertical) list.firstVisibleItemIndex else flip.page
 
@@ -163,21 +169,14 @@ private fun ReaderContent(
         }
     }
 
-    // Nova página: zoom resetado, progresso salvo, próximas páginas pré-carregadas e analisadas.
-    LaunchedEffect(currentPage, guided) {
-        balloonIndex = -1
+    // Nova página: progresso salvo, próximas páginas pré-carregadas (e com OCR, se o modo estiver ligado).
+    LaunchedEffect(currentPage, enlarged) {
         showEnd = false
-        focus.snapTo(FULL)
         vm.onPageShown(currentPage)
         for (i in currentPage + 1..minOf(currentPage + 2, data.pages.lastIndex)) {
-            context.imageLoader.enqueue(ImageRequest.Builder(context).data(data.pages[i]).build())
+            context.imageLoader.enqueue(pageRequest(context, data.pages[i]))
         }
-        if (guided) for (i in currentPage..minOf(currentPage + 2, data.pages.lastIndex)) vm.prepare(i)
-    }
-
-    LaunchedEffect(balloonIndex) {
-        val target = vm.balloons[flip.page].orEmpty().getOrNull(balloonIndex)?.padded() ?: FULL
-        focus.animateTo(target, tween(420, easing = FastOutSlowInEasing))
+        if (enlarged && enlargeAvailable) for (i in currentPage..minOf(currentPage + 2, data.pages.lastIndex)) vm.prepareText(i)
     }
 
     LaunchedEffect(vertical) {
@@ -191,21 +190,12 @@ private fun ReaderContent(
     fun forward() = scope.launch {
         if (flip.isTurning) return@launch
         if (showEnd) { data.nextChapter?.let { onOpenChapter(it.id) }; return@launch }
-        if (guided) {
-            val balloons = vm.balloonsFor(flip.page) // espera a IA se ainda estiver analisando
-            if (balloonIndex < balloons.lastIndex) { balloonIndex++; return@launch }
-            if (balloonIndex >= 0) {
-                focus.animateTo(FULL, tween(280))
-                balloonIndex = -1
-            }
-        }
         if (flip.canNext) flip.next(flipMs) else showEnd = true
     }
 
     fun backward() = scope.launch {
         if (flip.isTurning) return@launch
         if (showEnd) { showEnd = false; return@launch }
-        if (guided && balloonIndex >= 0) { balloonIndex--; return@launch } // 0 -> -1 = página inteira
         when {
             flip.canPrev -> flip.prev(flipMs)
             data.prevChapter != null -> onOpenChapter(data.prevChapter.id)
@@ -225,7 +215,8 @@ private fun ReaderContent(
             pageCount = data.pages.size,
             flipEnabled = settings.pageFlip,
             rightToLeft = rtl,
-            dragEnabled = balloonIndex < 0 && !showEnd,
+            dragEnabled = !showEnd,
+            onVerticalSwipe = if (enlargeAvailable) ({ up -> enlarged = up }) else null,
             onTap = { zone ->
                 when (zone) {
                     TapZone.CENTER -> showUi = !showUi
@@ -234,7 +225,12 @@ private fun ReaderContent(
                 }
             },
         ) { index, role ->
-            PageImage(url = data.pages[index], focus = if (role == PageRole.CURRENT) ({ focus.value }) else ({ FULL }))
+            PageImage(
+                url = data.pages[index],
+                regions = vm.textRegions[index].orEmpty(),
+                scale = settings.textScale,
+                amount = { if (role == PageRole.CURRENT) enlargeAmount else 0f },
+            )
         }
         AnimatedVisibility(visible = showEnd, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(Color(0xE60F1115)), contentAlignment = Alignment.Center) {
@@ -279,15 +275,10 @@ private fun ReaderContent(
                 Modifier.fillMaxWidth().background(AppColors.Background).navigationBarsPadding().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (guided) {
-                    val n = vm.balloons[flip.page]?.size
+                if (enlargeAvailable) {
                     Text(
-                        when {
-                            n == null || vm.isAnalyzing(flip.page) -> "Analisando balões desta página…"
-                            balloonIndex >= 0 -> "Balão ${balloonIndex + 1} de $n · toque na lateral para seguir"
-                            n > 0 -> "$n balões nesta página · toque na lateral para ampliar"
-                            else -> "Nenhum balão detectado nesta página"
-                        },
+                        if (enlarged) "Textos ampliados · deslize para baixo para voltar"
+                        else "Deslize para cima para aumentar os textos",
                         style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted,
                     )
                 }
@@ -334,11 +325,11 @@ private fun ReaderContent(
                         ReadingDirection.RIGHT_TO_LEFT to "Dir → Esq",
                         ReadingDirection.VERTICAL to "Vertical",
                     ).forEach { (d, label) ->
-                        FilterChip(selected = vm.direction == d, onClick = { vm.direction = d; vm.resetBalloons() }, label = { Text(label) })
+                        FilterChip(selected = vm.direction == d, onClick = { vm.direction = d }, label = { Text(label) })
                     }
                 }
                 SheetToggle("Animação de folhear", settings.pageFlip) { scope.launch { settingsRepo.setPageFlip(it) } }
-                SheetToggle("Zoom nos balões", settings.balloonZoom) { scope.launch { settingsRepo.setBalloonZoom(it) } }
+                SheetToggle("Aumentar textos ao deslizar para cima", settings.textEnlarge) { scope.launch { settingsRepo.setTextEnlarge(it) } }
                 SheetToggle("Manter tela ligada", settings.keepScreenOn) { scope.launch { settingsRepo.setKeepScreenOn(it) } }
             }
         }
@@ -378,42 +369,69 @@ private fun EndCard(data: ReaderData, onOpenChapter: (String) -> Unit, modifier:
 }
 
 /**
- * Página do modo paginado. A imagem ocupa o maior espaço possível mantendo a proporção,
- * e a "câmera" (focus, em coordenadas 0..1 da página) define zoom e enquadramento.
+ * Página do modo paginado: a imagem ocupa o maior espaço possível mantendo a proporção.
+ * Com o modo "textos ampliados" ([amount] > 0), cada região de texto encontrada pelo OCR
+ * é redesenhada maior, centralizada no mesmo lugar, por cima do desenho.
  */
 @Composable
-private fun PageImage(url: String, focus: () -> Rect) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        val cw = constraints.maxWidth.toFloat()
-        val ch = constraints.maxHeight.toFloat()
+private fun PageImage(url: String, regions: List<Rect>, scale: Float, amount: () -> Float) {
+    val context = LocalContext.current
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         var ratio by remember(url) { mutableStateOf<Float?>(null) }
+        var image by remember(url) { mutableStateOf<ImageBitmap?>(null) }
         var failed by remember(url) { mutableStateOf(false) }
         val r = ratio
 
         AsyncImage(
-            model = url,
+            model = remember(url) { pageRequest(context, url) },
             contentDescription = null,
             contentScale = ContentScale.Fit,
             onSuccess = { st ->
                 val size = st.painter.intrinsicSize
                 if (size.isSpecified && size.height > 0f) ratio = size.width / size.height
+                image = (st.result.drawable as? BitmapDrawable)?.bitmap?.asImageBitmap()
             },
             onError = { failed = true },
             modifier = (if (r != null) Modifier.aspectRatio(r) else Modifier.fillMaxSize())
-                .graphicsLayer {
-                    if (r == null || size.width <= 0f || size.height <= 0f) return@graphicsLayer
-                    val f = focus()
-                    val bw = size.width
-                    val bh = size.height
-                    val s = min(cw / (f.width * bw), ch / (f.height * bh)).coerceIn(1f, 4f)
-                    scaleX = s
-                    scaleY = s
-                    translationX = (0.5f - f.center.x) * bw * s
-                    translationY = (0.5f - f.center.y) * bh * s
+                .drawWithContent {
+                    drawContent()
+                    val a = amount()
+                    val img = image
+                    if (a <= 0f || img == null || regions.isEmpty()) return@drawWithContent
+                    drawEnlargedText(img, regions, 1f + (scale - 1f) * a, a)
                 },
         )
         if (r == null && !failed) CircularProgressIndicator(Modifier.size(36.dp))
         if (failed) Text("Não foi possível carregar a página.", color = AppColors.TextMuted)
+    }
+}
+
+/** Desenha cada trecho de texto ampliado no mesmo lugar, limitado às bordas da página. */
+private fun DrawScope.drawEnlargedText(img: ImageBitmap, regions: List<Rect>, factor: Float, alpha: Float) {
+    val radius = CornerRadius(10.dp.toPx())
+    for (reg in regions) {
+        val src = IntRect(
+            (reg.left * img.width).toInt(), (reg.top * img.height).toInt(),
+            (reg.right * img.width).toInt().coerceAtMost(img.width), (reg.bottom * img.height).toInt().coerceAtMost(img.height),
+        )
+        if (src.width <= 0 || src.height <= 0) continue
+        var dw = reg.width * size.width * factor
+        var dh = reg.height * size.height * factor
+        val fit = min(1f, min(size.width * 0.98f / dw, size.height * 0.98f / dh))
+        dw *= fit
+        dh *= fit
+        val left = (reg.center.x * size.width - dw / 2).coerceIn(0f, size.width - dw)
+        val top = (reg.center.y * size.height - dh / 2).coerceIn(0f, size.height - dh)
+
+        // sombra suave para destacar o trecho ampliado do desenho de trás
+        drawRoundRect(Color.Black.copy(alpha = 0.35f * alpha), Offset(left + 3f, top + 4f), Size(dw, dh), radius)
+        drawImage(
+            img,
+            srcOffset = IntOffset(src.left, src.top), srcSize = IntSize(src.width, src.height),
+            dstOffset = IntOffset(left.toInt(), top.toInt()), dstSize = IntSize(dw.toInt(), dh.toInt()),
+            filterQuality = FilterQuality.High,
+        )
+        drawRoundRect(Color.Black.copy(alpha = 0.5f * alpha), Offset(left, top), Size(dw, dh), radius, style = Stroke(1.5.dp.toPx()))
     }
 }
 

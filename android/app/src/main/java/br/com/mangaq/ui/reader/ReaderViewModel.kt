@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import br.com.mangaq.AppContainer
 import br.com.mangaq.data.model.Chapter
 import br.com.mangaq.data.model.ContentType
+import br.com.mangaq.reader.TextRegionDetector
 import br.com.mangaq.data.model.Manga
 import br.com.mangaq.data.model.ReadingDirection
 import br.com.mangaq.data.model.defaultDirection
@@ -53,7 +54,7 @@ class ReaderViewModel(
     private val repo = container.repository
     private val settings = container.settings
 
-    /** A IA não é thread-safe e é pesada: uma página por vez, fora da main thread. */
+    /** OCR é pesado: uma página por vez, fora da main thread. */
     private val detectorDispatcher = Dispatchers.Default.limitedParallelism(1)
 
     var state by mutableStateOf<UiState<ReaderData>>(UiState.Loading)
@@ -62,8 +63,8 @@ class ReaderViewModel(
     /** Pode ser trocado pelo usuário na barra superior. */
     var direction by mutableStateOf(ReadingDirection.LEFT_TO_RIGHT)
 
-    /** Balões já detectados, por página (para a UI). */
-    val balloons = mutableStateMapOf<Int, List<Rect>>()
+    /** Regiões de texto já detectadas, por página (para a UI). */
+    val textRegions = mutableStateMapOf<Int, List<Rect>>()
     private val jobs = mutableMapOf<Int, Deferred<List<Rect>>>()
 
     init { load() }
@@ -118,30 +119,23 @@ class ReaderViewModel(
         }
     }
 
-    // --- Balões ---------------------------------------------------------------
+    // --- Ampliar textos (OCR) ---------------------------------------------------
 
-    fun guidedAvailable(type: ContentType, s: ReaderSettings) =
-        s.balloonZoom && type == ContentType.MANGA // manhwa é vertical, sem página para ampliar
+    /** Só no modo paginado: no vertical, deslizar para cima/baixo é a rolagem. */
+    fun textEnlargeAvailable(s: ReaderSettings) = s.textEnlarge && direction != ReadingDirection.VERTICAL
 
-    /** Agenda a detecção (página atual e as próximas). Usa o cache de imagens do Coil. */
-    fun prepare(page: Int) {
+    /** Agenda o OCR da página (usa o cache de imagens do Coil). */
+    fun prepareText(page: Int) {
         val pages = (state as? UiState.Ready)?.data?.pages ?: return
         if (page !in pages.indices || jobs.containsKey(page)) return
-        val rtl = direction == ReadingDirection.RIGHT_TO_LEFT
         jobs[page] = viewModelScope.async(start = CoroutineStart.DEFAULT) {
             val bitmap = loadBitmap(pages[page]) ?: return@async emptyList()
             val found = withContext(detectorDispatcher) {
-                runCatching { container.balloonDetector.detect(bitmap, rtl) }.getOrDefault(emptyList())
+                runCatching { TextRegionDetector.detect(bitmap) }.getOrDefault(emptyList())
             }
-            balloons[page] = found
+            textRegions[page] = found
             found
         }
-    }
-
-    /** Aguarda a detecção da página (usado quando o leitor toca antes de terminar). */
-    suspend fun balloonsFor(page: Int): List<Rect> {
-        prepare(page)
-        return runCatching { jobs[page]?.await() }.getOrNull() ?: emptyList()
     }
 
     fun isAnalyzing(page: Int) = jobs[page]?.isCompleted == false
@@ -150,12 +144,5 @@ class ReaderViewModel(
         val req = ImageRequest.Builder(app).data(url).allowHardware(false).size(Size.ORIGINAL).build()
         val result = container.imageLoader.execute(req) as? SuccessResult ?: return null
         return (result.drawable as? BitmapDrawable)?.bitmap
-    }
-
-    /** Ao trocar o sentido, a ordem dos balões muda: refaz. */
-    fun resetBalloons() {
-        jobs.values.forEach { it.cancel() }
-        jobs.clear()
-        balloons.clear()
     }
 }
