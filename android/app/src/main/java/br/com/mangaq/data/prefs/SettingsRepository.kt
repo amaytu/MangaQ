@@ -164,7 +164,7 @@ class SettingsRepository(private val context: Context) {
             val list = decode(p[Keys.history])
             if (list.none { it.mangaId in info }) return@edit
             p[Keys.history] = json.encodeToString(historySerializer, list.map { h ->
-                info[h.mangaId]?.let { (title, cover) -> h.copy(mangaTitle = title, coverUrl = cover ?: h.coverUrl) } ?: h
+                info[h.mangaId]?.let { (title, cover) -> h.copy(mangaTitle = title, coverUrl = h.coverUrl ?: cover) } ?: h // não troca a capa do volume
             })
         }
     }

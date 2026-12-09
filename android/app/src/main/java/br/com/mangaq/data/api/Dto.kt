@@ -83,6 +83,20 @@ data class ChapterAttributes(
     val publishAt: String? = null,
 )
 
+/** Capa (cover_art): uma por volume e idioma. */
+@Serializable
+data class CoverDto(
+    val id: String,
+    val attributes: CoverAttributes,
+)
+
+@Serializable
+data class CoverAttributes(
+    val volume: String? = null,
+    val fileName: String,
+    val locale: String? = null,
+)
+
 @Serializable
 data class AtHomeResponse(
     val result: String = "",

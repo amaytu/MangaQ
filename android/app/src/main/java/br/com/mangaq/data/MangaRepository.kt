@@ -97,6 +97,23 @@ class MangaRepository(private val api: MangaDexApi) {
 
     suspend fun chapter(id: String): Chapter = io { api.getChapter(id).data.toDomain() }
 
+    private val coverCache = mutableMapOf<String, Map<String, String>>()
+
+    /**
+     * Capa de cada volume ("1" -> url). Quando há várias capas para o mesmo volume
+     * (edições de países diferentes), prefere a do idioma original da obra.
+     */
+    suspend fun volumeCovers(mangaId: String, originalLocale: String): Map<String, String> =
+        coverCache[mangaId] ?: io {
+            api.getCovers(mangaId).data
+                .filter { !it.attributes.volume.isNullOrBlank() }
+                .groupBy { it.attributes.volume!!.trim() }
+                .mapValues { (_, covers) ->
+                    val c = covers.firstOrNull { it.attributes.locale == originalLocale } ?: covers.first()
+                    "https://uploads.mangadex.org/covers/$mangaId/${c.attributes.fileName}.256.jpg"
+                }
+        }.also { coverCache[mangaId] = it }
+
     /** URLs das páginas. dataSaver = imagens comprimidas (economia de dados). */
     suspend fun pageUrls(chapterId: String, dataSaver: Boolean): List<String> = io {
         val r = api.getAtHome(chapterId)

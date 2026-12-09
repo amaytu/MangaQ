@@ -81,6 +81,14 @@ interface MangaDexApi {
     @GET("at-home/server/{chapterId}")
     suspend fun getAtHome(@Path("chapterId") chapterId: String): AtHomeResponse
 
+    /** Capas de todos os volumes da obra. */
+    @GET("cover")
+    suspend fun getCovers(
+        @Query("manga[]") mangaId: String,
+        @QueryMap order: Map<String, String> = mapOf("order[volume]" to "asc"),
+        @Query("limit") limit: Int = 100,
+    ): ListResponse<CoverDto>
+
     companion object {
         const val BASE_URL = "https://api.mangadex.org/"
 

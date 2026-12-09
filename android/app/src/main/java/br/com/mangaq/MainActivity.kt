@@ -36,18 +36,38 @@ import br.com.mangaq.ui.theme.AppColors
 import br.com.mangaq.ui.theme.MangaQTheme
 
 class MainActivity : ComponentActivity() {
+    /** Capítulo a abrir vindo do widget (obra, capítulo). */
+    private val pendingOpen = mutableStateOf<Pair<String, String>?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) readOpenIntent(intent)
         val crash = CrashReporter.lastCrash(this)
         setContent {
             MangaQTheme {
                 var report by remember { mutableStateOf(crash) }
                 val r = report
                 if (r != null) CrashScreen(r) { CrashReporter.clear(this); report = null }
-                else AppNav()
+                else AppNav(openChapter = pendingOpen.value, onOpened = { pendingOpen.value = null })
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readOpenIntent(intent)
+    }
+
+    private fun readOpenIntent(intent: Intent?) {
+        val manga = intent?.getStringExtra(EXTRA_MANGA) ?: return
+        val chapter = intent.getStringExtra(EXTRA_CHAPTER) ?: return
+        pendingOpen.value = manga to chapter
+    }
+
+    companion object {
+        const val EXTRA_MANGA = "open_manga"
+        const val EXTRA_CHAPTER = "open_chapter"
     }
 }
 

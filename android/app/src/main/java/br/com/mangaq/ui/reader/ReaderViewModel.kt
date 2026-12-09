@@ -77,6 +77,10 @@ class ReaderViewModel(
     // --- Capítulos: lista completa, pré-carga e rolagem contínua -------------------
 
     private var allChapters: List<Chapter> = emptyList()
+
+    /** Capas por volume ("1" -> url), para o "Continuar lendo" e o widget. */
+    private var volumeCovers: Map<String, String> = emptyMap()
+    private var lastWidgetChapter: String? = null
     private var dataSaver = false
 
     /** URLs de páginas já pedidas, por capítulo (pré-carga do próximo). */
@@ -102,6 +106,10 @@ class ReaderViewModel(
                 val all = async { repo.chapters(mangaId) }
                 val pages = async { repo.pageUrls(chapterId, dataSaver) }
                 val m = manga.await()
+                // capas dos volumes: em paralelo e opcional (sem elas, usa a capa principal)
+                viewModelScope.launch {
+                    volumeCovers = runCatching { repo.volumeCovers(mangaId, m.type.originalLanguages.first()) }.getOrDefault(emptyMap())
+                }
                 val c = chapter.await()
                 allChapters = all.await()
                 val (prev, next) = neighbours(c)
@@ -206,14 +214,39 @@ class ReaderViewModel(
         viewModelScope.launch {
             settings.saveHistory(
                 HistoryEntry(
-                    mangaId = mangaId, mangaTitle = data.manga.title, coverUrl = data.manga.coverUrl,
+                    mangaId = mangaId, mangaTitle = data.manga.title, coverUrl = coverFor(chapter) ?: data.manga.coverUrl,
                     chapterId = chapter.id, chapterLabel = chapter.label,
                     page = page, totalPages = totalPages, updatedAt = System.currentTimeMillis(),
                     type = data.manga.type.name,
                 ),
             )
             if (page >= totalPages - 1) settings.setRead(listOf(chapter.id), true)
+            // widget da tela inicial: atualiza quando muda o capítulo
+            if (chapter.id != lastWidgetChapter) {
+                lastWidgetChapter = chapter.id
+                br.com.mangaq.widget.TanaWidget.refreshAll(app)
+            }
         }
+    }
+
+    /**
+     * Capa do volume do capítulo. Se o capítulo não informa o volume (comum em scans),
+     * usa o volume do último capítulo anterior que informa (ex.: cap. 22 após o cap. 21 do vol. 2).
+     */
+    fun coverFor(chapter: Chapter): String? {
+        if (volumeCovers.isEmpty()) return null
+        val volume = chapter.volume?.trim()?.takeIf { it.isNotEmpty() } ?: run {
+            val n = chapter.number?.toFloatOrNull() ?: return null
+            allChapters
+                .filter { !it.volume.isNullOrBlank() && (it.number?.toFloatOrNull() ?: Float.MAX_VALUE) <= n }
+                .maxByOrNull { it.number!!.toFloat() }
+                ?.volume?.trim()
+        } ?: return null
+        return volumeCovers[volume] ?: volumeCovers[volume.trimStart('0')]
+    }
+
+    override fun onCleared() {
+        br.com.mangaq.widget.TanaWidget.refreshAll(app)
     }
 
     // --- Ampliar textos (OCR) ---------------------------------------------------

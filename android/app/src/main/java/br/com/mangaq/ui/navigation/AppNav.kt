@@ -57,7 +57,17 @@ private val tabs = listOf(
 )
 
 @Composable
-fun AppNav(nav: NavHostController = rememberNavController()) {
+fun AppNav(
+    nav: NavHostController = rememberNavController(),
+    /** Vindo do widget: abre o leitor direto no capítulo (obra, capítulo). */
+    openChapter: Pair<String, String>? = null,
+    onOpened: () -> Unit = {},
+) {
+    androidx.compose.runtime.LaunchedEffect(openChapter) {
+        val (manga, chapter) = openChapter ?: return@LaunchedEffect
+        nav.navigate(Routes.reader(manga, chapter)) { launchSingleTop = true }
+        onOpened()
+    }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val showBar = tabs.any { it.route == route }

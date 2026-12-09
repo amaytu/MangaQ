@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tana</string>
+    <string name="widget_name">Continuar lendo</string>
+    <string name="widget_description">Capa do volume que você está lendo. Toque para continuar de onde parou.</string>
 </resources>
