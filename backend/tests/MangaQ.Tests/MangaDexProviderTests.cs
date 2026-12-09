@@ -34,13 +34,13 @@ public class MangaDexProviderTests
     }
 
     [Fact]
-    public async Task Maps_manga_with_original_title_portuguese_synopsis_and_translated_genres()
+    public async Task Maps_manga_with_best_known_title_portuguese_synopsis_and_translated_genres()
     {
         var (provider, _) = Create(_ => (HttpStatusCode.OK, FakeHandler.Fixture("manga.json")));
 
         var m = await provider.GetMangaAsync("m-1", CancellationToken.None);
 
-        Assert.Equal("Shingeki no Kyojin", m.Title);
+        Assert.Equal("Attack on Titan", m.Title); // título principal = nome mais conhecido
         Assert.Equal("Humanos contra titãs.", m.Synopsis);
         Assert.False(m.SynopsisIsFallback);
         Assert.Equal(ContentType.Manga, m.Type);

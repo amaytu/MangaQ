@@ -7,38 +7,38 @@ public class TitleResolverTests
     private static Dictionary<string, string> M(params (string k, string v)[] items) => items.ToDictionary(i => i.k, i => i.v);
 
     [Fact]
-    public void Japanese_work_prefers_romanized_title_over_translations()
+    public void Uses_the_best_known_main_title()
     {
-        var title = M(("en", "Attack on Titan"));
-        var alt = new[] { M(("ja", "進撃の巨人")), M(("ja-ro", "Shingeki no Kyojin")), M(("pt-br", "Ataque dos Titãs")) };
+        var title = M(("en", "Tokyo Ghoul"));
+        var alt = new[] { M(("ja", "東京喰種")), M(("ja-ro", "Toukyou Ghoul")) };
 
-        Assert.Equal("Shingeki no Kyojin", TitleResolver.Resolve(title, alt, "ja"));
+        Assert.Equal("Tokyo Ghoul", TitleResolver.Resolve(title, alt, "ja"));
     }
 
     [Fact]
-    public void Korean_work_uses_ko_ro()
+    public void Korean_work_uses_main_title_not_romanization()
     {
         var title = M(("en", "Solo Leveling"));
         var alt = new[] { M(("ko-ro", "Na Honjaman Level Up")) };
 
-        Assert.Equal("Na Honjaman Level Up", TitleResolver.Resolve(title, alt, "ko"));
+        Assert.Equal("Solo Leveling", TitleResolver.Resolve(title, alt, "ko"));
     }
 
     [Fact]
-    public void Western_comic_keeps_original_language_title()
+    public void Main_title_may_be_romanized_when_that_is_the_famous_name()
     {
-        var title = M(("en", "Saga"));
-        var alt = new[] { M(("pt-br", "Saga (tradução)")) };
+        var title = M(("ja-ro", "Oyasumi Punpun"));
+        var alt = new[] { M(("en", "Goodnight Punpun")) };
 
-        Assert.Equal("Saga", TitleResolver.Resolve(title, alt, "en"));
+        Assert.Equal("Oyasumi Punpun", TitleResolver.Resolve(title, alt, "ja"));
     }
 
     [Fact]
-    public void Falls_back_to_main_title_when_no_romanized_exists()
+    public void Falls_back_to_romanized_without_main_title()
     {
-        var title = M(("en", "Kimetsu no Yaiba"));
+        var alt = new[] { M(("ja-ro", "Shingeki no Kyojin")) };
 
-        Assert.Equal("Kimetsu no Yaiba", TitleResolver.Resolve(title, [], "ja"));
+        Assert.Equal("Shingeki no Kyojin", TitleResolver.Resolve(new Dictionary<string, string>(), alt, "ja"));
     }
 
     [Fact]

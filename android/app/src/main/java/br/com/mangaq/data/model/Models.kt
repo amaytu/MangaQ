@@ -84,20 +84,22 @@ object TitleResolver {
     private val asianLanguages = romanizedKey.keys
 
     /**
-     * Regra: título original ROMANIZADO.
-     * 1) Obra asiática -> procura "ja-ro"/"ko-ro"/"zh-ro" em title e altTitles.
-     * 2) Obra ocidental -> título no próprio idioma original (ex.: "en" para HQ americana).
-     * 3) Fallback -> título principal da MangaDex (normalmente já romanizado).
+     * Regra: o nome MAIS CONHECIDO da obra = título principal da MangaDex
+     * (ex.: "Tokyo Ghoul", "Solo Leveling", "Vinland Saga", "Oyasumi Punpun").
+     * Só quando não há título principal: romanizado ("ja-ro"/"ko-ro"/"zh-ro") ou
+     * o título no idioma original.
      */
     fun resolve(title: Map<String, String>, altTitles: List<Map<String, String>>, originalLanguage: String): String {
+        title["en"]?.takeIf { it.isNotBlank() }?.let { return it }
+        title.values.firstOrNull { it.isNotBlank() }?.let { return it }
         val all = listOf(title) + altTitles
         romanizedKey[originalLanguage]?.let { key ->
-            all.firstNotNullOfOrNull { it[key] }?.let { return it }
+            all.firstNotNullOfOrNull { it[key]?.takeIf(String::isNotBlank) }?.let { return it }
         }
         if (originalLanguage !in asianLanguages) {
-            all.firstNotNullOfOrNull { it[originalLanguage] }?.let { return it }
+            all.firstNotNullOfOrNull { it[originalLanguage]?.takeIf(String::isNotBlank) }?.let { return it }
         }
-        return title["en"] ?: title.values.firstOrNull() ?: "Sem título"
+        return altTitles.firstNotNullOfOrNull { it["en"] } ?: "Sem título"
     }
 
     fun resolve(attrs: MangaAttributes) = resolve(attrs.title, attrs.altTitles, attrs.originalLanguage)

@@ -1,10 +1,9 @@
 namespace MangaQ.Core;
 
 /// <summary>
-/// Escolhe o título ORIGINAL romanizado de uma obra — nunca a tradução.
-/// 1) Obra asiática: "ja-ro" / "ko-ro" / "zh-ro" no título principal ou alternativos.
-/// 2) Obra ocidental: título no próprio idioma original (ex.: "en" para HQ americana).
-/// 3) Fallback: título principal (na MangaDex normalmente já é o romanizado).
+/// Escolhe o nome MAIS CONHECIDO da obra: o título principal da MangaDex
+/// (ex.: "Tokyo Ghoul", "Solo Leveling"). Só sem título principal usa o romanizado
+/// ("ja-ro"/"ko-ro"/"zh-ro") ou o título no idioma original.
 /// </summary>
 public static class TitleResolver
 {
@@ -21,6 +20,10 @@ public static class TitleResolver
         IEnumerable<IReadOnlyDictionary<string, string>> altTitles,
         string? originalLanguage)
     {
+        if (title.TryGetValue("en", out var main) && !string.IsNullOrWhiteSpace(main)) return main;
+        var first = title.Values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+        if (first is not null) return first;
+
         var all = new List<IReadOnlyDictionary<string, string>> { title };
         all.AddRange(altTitles);
         var lang = originalLanguage ?? "ja";
@@ -36,9 +39,7 @@ public static class TitleResolver
             if (native is not null) return native;
         }
 
-        return title.TryGetValue("en", out var en) && !string.IsNullOrWhiteSpace(en)
-            ? en
-            : title.Values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? "Sem título";
+        return FirstValue(altTitles, "en") ?? "Sem título";
     }
 
     /// <summary>Outros títulos úteis para busca (sem traduções duplicadas do principal).</summary>

@@ -8,6 +8,8 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -50,6 +52,17 @@ class MangaQApp : Application(), ImageLoaderFactory {
         CrashReporter.install(this) // primeiro de tudo: registra qualquer crash
         container = AppContainer(this)
         container.sync.start() // sincroniza se houver conta Google vinculada
+        // Mantém títulos e capas salvos (histórico, 4 favoritas) iguais aos da fonte
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching {
+                val ids = (container.settings.history.first().map { it.mangaId } +
+                    container.profiles.profile.first().top4.map { it.mangaId }).distinct()
+                if (ids.isEmpty()) return@runCatching
+                val info = container.repository.byIds(ids).associate { it.id to (it.title to it.coverUrl) }
+                container.settings.refreshHistoryInfo(info)
+                container.profiles.refreshTop4Info(info)
+            }
+        }
     }
 
     override fun newImageLoader(): ImageLoader = container.imageLoader

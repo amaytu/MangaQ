@@ -158,6 +158,17 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    /** Atualiza título/capa salvos no histórico (ex.: quando a regra de título muda). */
+    suspend fun refreshHistoryInfo(info: Map<String, Pair<String, String?>>) {
+        context.dataStore.edit { p ->
+            val list = decode(p[Keys.history])
+            if (list.none { it.mangaId in info }) return@edit
+            p[Keys.history] = json.encodeToString(historySerializer, list.map { h ->
+                info[h.mangaId]?.let { (title, cover) -> h.copy(mangaTitle = title, coverUrl = cover ?: h.coverUrl) } ?: h
+            })
+        }
+    }
+
     private fun decode(raw: String?): List<HistoryEntry> =
         raw?.let { runCatching { json.decodeFromString(historySerializer, it) }.getOrNull() } ?: emptyList()
 

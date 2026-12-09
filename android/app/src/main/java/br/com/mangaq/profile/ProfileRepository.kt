@@ -89,6 +89,17 @@ class ProfileRepository(private val context: Context) {
         edit { it.remove(Keys.photo) }
     }
 
+    /** Atualiza título/capa das 4 favoritas, sem mexer na data de edição do perfil. */
+    suspend fun refreshTop4Info(info: Map<String, Pair<String, String?>>) {
+        context.dataStore.edit { p ->
+            val cur = current(p)
+            if (cur.none { it.mangaId in info }) return@edit
+            p[Keys.top4] = json.encodeToString(top4Serializer, cur.map { w ->
+                info[w.mangaId]?.let { (title, cover) -> w.copy(title = title, coverUrl = cover ?: w.coverUrl) } ?: w
+            })
+        }
+    }
+
     // --- Sincronização -------------------------------------------------------------
 
     /** Foto pequena (256 px) em Base64, para caber no documento da nuvem. */
