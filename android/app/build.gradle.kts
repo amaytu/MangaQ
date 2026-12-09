@@ -18,8 +18,8 @@ android {
         applicationId = "br.com.mangaq"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.4.1"
+        versionCode = 13
+        versionName = "0.4.2"
         // Onde o app procura atualizações (GitHub Releases)
         buildConfigField("String", "UPDATE_REPO", "\"amaytu/MangaQ\"")
     }
@@ -79,6 +79,7 @@ dependencies {
 
     // Imagens
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("io.coil-kt:coil-gif:2.7.0") // animação de carregamento (livro folheando)
 
     // Perfil: login com Google (Credential Manager) + Firebase Auth/Firestore para salvar o progresso
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,9 +84,19 @@ fun MangaCard(manga: Manga, onClick: () -> Unit, modifier: Modifier = Modifier) 
     }
 }
 
+/** Tela carregando: o livro de mangá sendo folheado (assets/loading_book.gif), pequeno e centralizado. */
 @Composable
-fun Loading(modifier: Modifier = Modifier) =
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+fun Loading(modifier: Modifier = Modifier, text: String? = "Folheando a estante…") =
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AsyncImage(
+                model = "file:///android_asset/loading_book.gif",
+                contentDescription = "Carregando",
+                modifier = Modifier.width(120.dp).aspectRatio(200f / 157f),
+            )
+            if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = AppColors.TextMuted)
+        }
+    }
 
 @Composable
 fun ErrorBox(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) =

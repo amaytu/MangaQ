@@ -123,7 +123,7 @@ fun ReaderScreen(mangaId: String, chapterId: String, onBack: () -> Unit, onOpenC
 
     Box(Modifier.fillMaxSize().background(AppColors.ReaderBackground)) {
         when (val s = vm.state) {
-            UiState.Loading -> Loading()
+            UiState.Loading -> Loading(Modifier.background(AppColors.Background), text = "Abrindo o capítulo…")
             is UiState.Error -> ErrorBox(s.message, vm::load)
             // key: cada capítulo começa com estado limpo (página, balões), mas a troca é instantânea
             is UiState.Ready -> key(s.data.chapter.id) { ReaderContent(vm, s.data, settings, container.settings, onBack) }

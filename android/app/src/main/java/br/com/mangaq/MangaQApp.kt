@@ -32,6 +32,10 @@ class AppContainer(private val app: Application) {
     val imageLoader: ImageLoader = ImageLoader.Builder(app)
         .okHttpClient(http)
         .crossfade(true)
+        .components {
+            if (android.os.Build.VERSION.SDK_INT >= 28) add(coil.decode.ImageDecoderDecoder.Factory())
+            else add(coil.decode.GifDecoder.Factory())
+        }
         .memoryCache { MemoryCache.Builder(app).maxSizePercent(0.25).build() }
         .diskCache { DiskCache.Builder().directory(app.cacheDir.resolve("pages")).maxSizeBytes(512L * 1024 * 1024).build() }
         .build()
