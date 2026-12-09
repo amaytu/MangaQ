@@ -44,12 +44,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: backend/global.json
+      - name: Restore
+        working-directory: backend
+        run: dotnet restore MangaQ.slnx
+      - name: Build
+        working-directory: backend
+        run: dotnet build MangaQ.slnx -c Release --no-restore
       - name: Testes
         working-directory: backend
-        run: dotnet test MangaQ.slnx -c Release
+        run: dotnet test MangaQ.slnx -c Release --no-build
       - name: Publish
         working-directory: backend
-        run: dotnet publish src/MangaQ.Api/MangaQ.Api.csproj -c Release -o ../publish
+        run: dotnet publish src/MangaQ.Api/MangaQ.Api.csproj -c Release --no-build -o ../publish
       - name: Zip
         run: cd publish && zip -qr "../MangaQ-Backend-${VERSION#release/}.zip" .
       - uses: actions/upload-artifact@v4
