@@ -2,6 +2,7 @@ package br.com.mangaq.ui.navigation
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryBooks
@@ -27,6 +28,7 @@ import br.com.mangaq.ui.details.DetailsScreen
 import br.com.mangaq.ui.explore.ExploreScreen
 import br.com.mangaq.ui.home.HomeScreen
 import br.com.mangaq.ui.library.LibraryScreen
+import br.com.mangaq.ui.profile.ProfileScreen
 import br.com.mangaq.ui.reader.ReaderScreen
 import br.com.mangaq.ui.settings.SettingsScreen
 import br.com.mangaq.ui.theme.AppColors
@@ -36,6 +38,7 @@ object Routes {
     const val EXPLORE = "explore"
     const val LIBRARY = "library"
     const val SETTINGS = "settings"
+    const val PROFILE = "profile"
     const val DETAILS = "details/{mangaId}"
     const val READER = "reader/{mangaId}/{chapterId}"
     fun details(mangaId: String) = "details/$mangaId"
@@ -47,6 +50,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val tabs = listOf(
     Tab(Routes.HOME, "Início", Icons.Outlined.Home),
     Tab(Routes.EXPLORE, "Explorar", Icons.Outlined.Explore),
+    Tab(Routes.PROFILE, "Perfil", Icons.Outlined.AccountCircle), // no meio
     Tab(Routes.LIBRARY, "Biblioteca", Icons.Outlined.LibraryBooks),
     Tab(Routes.SETTINGS, "Ajustes", Icons.Outlined.Settings),
 )
@@ -80,7 +84,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     ) { padding ->
         // O leitor ocupa a tela toda; as demais telas respeitam a barra inferior.
         val mod = if (route == Routes.READER) Modifier else Modifier.padding(padding)
-        NavHost(nav, startDestination = Routes.HOME, modifier = mod) {
+        NavHost(nav, startDestination = Routes.PROFILE, modifier = mod) { // Perfil é a página inicial
             val openManga: (String) -> Unit = { nav.navigate(Routes.details(it)) }
             val openChapter: (String, String) -> Unit = { m, c -> nav.navigate(Routes.reader(m, c)) }
 
@@ -88,6 +92,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             composable(Routes.EXPLORE) { ExploreScreen(onOpenManga = openManga) }
             composable(Routes.LIBRARY) { LibraryScreen(onOpenManga = openManga, onOpenChapter = openChapter) }
             composable(Routes.SETTINGS) { SettingsScreen() }
+            composable(Routes.PROFILE) { ProfileScreen(onOpenManga = openManga) }
             composable(Routes.DETAILS, arguments = listOf(navArgument("mangaId") { type = NavType.StringType })) {
                 DetailsScreen(
                     mangaId = it.arguments!!.getString("mangaId")!!,

@@ -5,6 +5,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// Login com Google + sincronização: só liga quando app/google-services.json existe (ver docs/FIREBASE.md).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "br.com.mangaq"
     compileSdk = 35
@@ -13,8 +18,8 @@ android {
         applicationId = "br.com.mangaq"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.2.4"
+        versionCode = 10
+        versionName = "0.3.0"
         // Onde o app procura atualizações (GitHub Releases)
         buildConfigField("String", "UPDATE_REPO", "\"amaytu/MangaQ\"")
     }
@@ -74,6 +79,14 @@ dependencies {
 
     // Imagens
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Perfil: login com Google (Credential Manager) + Firebase Auth/Firestore para salvar o progresso
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     // Ampliar textos: reconhecimento de texto on-device (modelo latino embutido, funciona offline)
     implementation("com.google.mlkit:text-recognition:16.0.1")

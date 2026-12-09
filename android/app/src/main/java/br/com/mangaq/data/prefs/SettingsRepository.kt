@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-private val Context.dataStore by preferencesDataStore(name = "mangaq")
+internal val Context.dataStore by preferencesDataStore(name = "mangaq")
 
 data class ReaderSettings(
     /** Animação de folhear ao trocar de página (senão, deslize simples). */
@@ -138,6 +138,23 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit {
             it.remove(Keys.history)
             it.remove(Keys.readChapters)
+        }
+    }
+
+    /**
+     * Junta dados vindos da nuvem com os locais (sincronização):
+     * histórico = o mais recente por obra; lidos e favoritos = união.
+     */
+    suspend fun mergeRemote(history: List<HistoryEntry>, read: Set<String>, favorites: Set<String>) {
+        context.dataStore.edit { p ->
+            val merged = (decode(p[Keys.history]) + history)
+                .groupBy { it.mangaId }
+                .map { (_, entries) -> entries.maxBy { it.updatedAt } }
+                .sortedByDescending { it.updatedAt }
+                .take(200)
+            p[Keys.history] = json.encodeToString(historySerializer, merged)
+            p[Keys.readChapters] = (p[Keys.readChapters] ?: emptySet()) + read
+            p[Keys.favorites] = (p[Keys.favorites] ?: emptySet()) + favorites
         }
     }
 

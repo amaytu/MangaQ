@@ -25,6 +25,9 @@ class AppContainer(private val app: Application) {
     val repository = MangaRepository(MangaDexApi.create(http))
     val settings = SettingsRepository(app)
     val updates = br.com.mangaq.update.UpdateManager(app, http)
+    val profiles = br.com.mangaq.profile.ProfileRepository(app)
+    val accounts = br.com.mangaq.sync.AccountManager(app)
+    val sync = br.com.mangaq.sync.SyncManager(accounts, settings, profiles)
 
     val imageLoader: ImageLoader = ImageLoader.Builder(app)
         .okHttpClient(http)
@@ -42,6 +45,7 @@ class MangaQApp : Application(), ImageLoaderFactory {
         super.onCreate()
         CrashReporter.install(this) // primeiro de tudo: registra qualquer crash
         container = AppContainer(this)
+        container.sync.start() // sincroniza se houver conta Google vinculada
     }
 
     override fun newImageLoader(): ImageLoader = container.imageLoader
