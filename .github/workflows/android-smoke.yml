@@ -8,6 +8,12 @@ on:
 
 jobs:
   smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 30, target: default }
+          - { api: 35, target: google_apis }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -30,8 +36,8 @@ jobs:
       - name: Emulador + smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          target: default
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
           arch: x86_64
           cores: 4
           ram-size: 4096M
@@ -42,5 +48,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-screen
+          name: smoke-screen-api${{ matrix.api }}
           path: screen.png
